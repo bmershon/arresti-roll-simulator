@@ -7,6 +7,7 @@ import { buildModel, checks, flash, sideColor } from './model.js';
 import { monoplane, MONOPLANES } from './monoplanes.js';
 import { decathlonFrame, decathlonWings, GOLD } from './decathlon.js';
 import { pittsWings, RED } from './pitts.js';
+import { Scenery } from './scenery.js';
 
 THREE.ColorManagement.enabled = false; // colours are picked by eye, as shown
 const MILE = 1609.344, WRAP = 16 * MILE, DEG = Math.PI / 180;
@@ -53,6 +54,7 @@ vec3 airfield(vec3 c,vec2 g,float px,float lit){
   float pond=length((g-vec2(300.,70.))/vec2(80.,105.))+.12*(vnoise(g/45.)-.5); c=mix(c,vec3(.72,.68,.52)*lit,1.-smoothstep(1.06,1.06+px*.015,pond)); c=mix(c,vec3(.16,.36,.52),1.-smoothstep(.97,.97+px*.015,pond));
   c=mix(c,vec3(.52,.52,.50)*lit,max(bar(g,vec2(-215.,-430.),vec2(-60.,-300.),px),bar(g,vec2(-215.,-20.),vec2(-150.,0.),px)));
   c=mix(c,vec3(.25,.26,.27)*lit,bar(g,vec2(-235.,-470.),vec2(-195.,470.),px));
+  c=mix(c,vec3(.66,.61,.50)*lit,bar(g,vec2(-187.,-300.),vec2(-177.,320.),px)); // the road the car is on
   vec2 r=vec2(g.x+215.,g.y); float dash=step(.45,fract(r.y/60.))*step(abs(r.y),400.);
   float keys=step(.5,fract(r.x/8.))*(bar(r,vec2(-17.,-460.),vec2(17.,-425.),px)+bar(r,vec2(-17.,425.),vec2(17.,460.),px));
   c=mix(c,vec3(.93),clamp(dash*bar(r,vec2(-1.3,-400.),vec2(1.3,400.),px)+keys,0.,1.));
@@ -191,6 +193,7 @@ function buildCockpit(kind) {
   for (const side of [-1, 1]) {
     const run = [[-.78, .04], [-.6, .1], [-.35, .2], [0, .25], [.5, .28], [1.1, .34]], wall = (x, dy) => run.map(([z, y]) => new THREE.Vector3(side * x * wide, y + dy + (radial ? .15 : 0), z));
     strip(wall(.575, 0), wall(.52, .012), radial ? '#80847b' : '#23282b', group); strip(wall(.52, .012), wall(.5, -.8), radial ? '#4b4f4a' : '#101314', group); strip(wall(.575, 0), wall(.575, pitts ? -.7 : radial ? -.8 : -.45), main, group);
+    if (side > 0) strip(wall(.52, -.79), wall(-.52, -.79), '#0b0d0e', group); // the floor, seen only in a wide view
   }
   const face = new THREE.Shape(lip(radial ? .985 : .94, 0).map(v => new THREE.Vector2(v.x, v.y))), board = new THREE.Mesh(new THREE.ShapeGeometry(face), black(radial ? '#8d9188' : bones ? '#0a0c0d' : edgy ? '#241f20' : '#15191b')); board.position.z = radial ? -.6 : -.725; front.add(board);
   const under = new THREE.Mesh(new THREE.PlaneGeometry(1.14 * wide, 1.2), black('#0b0d0e')); under.position.set(0, LOW - .59, -.727); front.add(under); // the dark below the panel
@@ -291,7 +294,8 @@ export class World {
     for (let i = 0; i < p.count; i++) p.setXYZ(i, wide(p.getX(i)), 0, wide(p.getZ(i)));
     const land = this.land = new THREE.Mesh(ground, new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: GROUND_V, fragmentShader: GROUND_F, side: THREE.DoubleSide }));
     const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 48, 32), new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: SKY_V, fragmentShader: SKY_F, side: THREE.BackSide, depthWrite: false, depthTest: false }));
-    land.frustumCulled = sky.frustumCulled = false; sky.renderOrder = -1; this.tents = buildTents(); this.outside.add(sky, land, this.tents);
+    land.frustumCulled = sky.frustumCulled = false; sky.renderOrder = -1; this.tents = buildTents(); this.scenery = new Scenery(WRAP); this.outside.add(sky, land, this.tents, this.scenery.group);
+    this.daylight = new THREE.DirectionalLight('#fff6e4', 2.1); this.outside.add(this.daylight, new THREE.AmbientLight('#ffffff', 1.5)); this.outside.fog = new THREE.FogExp2(HAZE, 8.6e-5); // for the scenery: close to the ground's own haze
     this.sun = new THREE.DirectionalLight('#fff6e4', 1.7); this.inside.add(this.sun, new THREE.AmbientLight('#ffffff', 1.1), new THREE.HemisphereLight('#dbe9ff', '#8a9468', 1.1));
     this.show = new THREE.Scene(); this.tele = new THREE.PerspectiveCamera(1, 1, 50, 100000); this.models = {};
     this.showSun = new THREE.DirectionalLight('#fff6e4', 2.1); this.show.add(this.showSun, new THREE.AmbientLight('#ffffff', 1.5));
@@ -310,7 +314,7 @@ export class World {
     const u = this.u, e = s.sunHeight * DEG, a = s.sunSide * DEG;
     u.uHills.value = s.hills * 900; u.uRough.value = s.rough * 260; u.uGlare.value = s.glare; u.uClouds.value = s.clouds;
     u.uSections.value = +s.sections; this.axes = s.axes; u.uLines.value = +s.skyLines;
-    u.uSun.value.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); this.sun.position.copy(u.uSun.value); this.showSun.position.copy(u.uSun.value);
+    u.uSun.value.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); this.sun.position.copy(u.uSun.value); this.showSun.position.copy(u.uSun.value); this.daylight.position.copy(u.uSun.value); this.scenery.set(u.uHills.value, u.uRough.value);
     if (this.model) this.show.remove(this.model.group); this.model = this.models[s.plane] ||= buildModel(s.plane); this.show.add(this.model.group);
     const kind = s.plane in MONOPLANES || ['pitts', 'decathlon'].includes(s.plane) ? s.plane : '330sc'; if (this.cockpit) this.inside.remove(this.cockpit.group); this.cockpit = this.cockpits[kind] ||= buildCockpit(kind); this.inside.add(this.cockpit.group);
     this.eye = s.eye * .3048; this.fov = s.fov;
@@ -340,6 +344,7 @@ export class World {
     const u = this.u, wrap = v => ((v + WRAP / 2) % WRAP + WRAP) % WRAP - WRAP / 2;
     u.uAt.value.set(across, wrap(-along)); u.uAlt.value = alt;
     this.tents.position.set(BOX_HALF + JUDGE.back - across, 0, -wrap(-along)); this.tents.visible = this.axes;
+    this.scenery.move(across, wrap(-along), performance.now() / 1000);
     this.gl.setScissorTest(false); this.gl.setViewport(0, 0, w, h);
     if (look === 'judge') this.fromJudge(along, across, alt, aileron, w / h);
     else { this.lean(this.side); this.view(this.turn, this.fov, w / h, this.down); this.lean(0); }
@@ -371,7 +376,7 @@ export class World {
     c.up.set(0, 1, 0); c.lookAt(0, alt, 0); c.fov = 2 * Math.atan(4.6 / far) / DEG; c.aspect = aspect; c.near = 50; c.far = 100000; c.updateProjectionMatrix();
     group.position.set(0, alt, 0); group.quaternion.copy(this.body);
     for (const { hinge, axis, side } of ailerons) hinge.quaternion.setFromAxisAngle(axis, -side * aileron * 25 * DEG);
-    const tents = this.tents.visible; this.land.visible = this.tents.visible = false; this.gl.clear(); this.gl.render(this.outside, c); this.land.visible = true; this.tents.visible = tents; // only sky behind it, from down here
+    const tents = this.tents.visible; this.land.visible = this.tents.visible = this.scenery.group.visible = false; this.gl.clear(); this.gl.render(this.outside, c); this.land.visible = this.scenery.group.visible = true; this.tents.visible = tents; // only sky behind it, from down here
     c.near = far - 20; c.far = far + 20; c.updateProjectionMatrix(); this.gl.clearDepth(); this.gl.render(this.show, c);
   }
 

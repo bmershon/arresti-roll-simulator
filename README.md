@@ -26,6 +26,7 @@ Then open http://localhost:8090/ in Chrome. There is nothing to install or build
 | Look left, ahead, right | 1, 2, 3 |
 | Hide or show the other views | H |
 | Snap to the point, on or off | P |
+| Narrower or wider view | -, + |
 | Settings, sound | S, M |
 | Back to the menu, to pick another airplane | Esc |
 
@@ -39,7 +40,7 @@ You fly in a 1 km aerobatic box with its floor 200 m (656 ft) above the ground, 
 
 The *Judges' view* window shows your airplane as the judges see it, seated with their eyes 3 ft up and 200 m back from the middle of the box's edge. Five blue tents on the ground mark where they sit. The angle is true, but a long lens keeps the airplane large enough to see.
 
-The ground has a different landmark on each side, so you can count quarter turns going down: a runway on the left, hangars and a wood ahead, a pond on the right and a yellow field behind.
+The ground has a different landmark on each side, so you can count quarter turns going down: a runway on the left, hangars and a wood ahead, a pond on the right and a yellow field behind. Farther out are farms with silos on the left, ahead and behind, and a wind farm on the right only. Hangars, cars, silos and turbines are drawn larger than life so you can see them from up there, and they are just for looks.
 
 Small windows at the sides stand in for peripheral vision, with a look down over each shoulder below them: both wingtips while you look ahead, or the nose while you look at a wingtip. Looking ahead on level and 45 down lines they turn mostly transparent, so the horizon shows through out to the edges of the screen. Click any of them, or the judges' view, to make it the main view for the current roll; its window then shows straight ahead, to click back; every roll starts looking straight ahead. Turn them off in Settings.
 
@@ -47,7 +48,7 @@ Small windows at the sides stand in for peripheral vision, with a look down over
 
 **Radio:** a Spektrum NX radio in game controller mode works as soon as you plug it in and move a stick. Any other USB radio or joystick needs *Set up my radio* once. The little radio at the top shows your sticks moving; click it for setup. Switches can call the next roll, repeat one, or turn your head. If you already set up a radio in [rc-simulator-web](https://github.com/bmershon/rc-simulator-web), paste its report instead.
 
-**Your airplane:** pick one or set the roll rate yourself. *Copy a link to these settings* gives teammates the same airplane, rolls and scenery. The page's address always holds those settings too, so you can bookmark a setup or copy the address. Your seat, sound and side windows stay in your own browser.
+**Your airplane:** pick one or set the roll rate yourself. *Copy a link to these settings* gives teammates the same airplane, rolls and scenery. The page's address always holds those settings too, so you can bookmark a setup or copy the address. Your seat, width of view, sound and side windows stay in your own browser.
 
 **Share a try:** *Share*, beside the result, copies a link that plays your roll back to anyone, with your airplane, your hands and your stops. They can then press Enter to try it themselves. The whole flight is in the link; nothing is uploaded.
 
@@ -89,6 +90,7 @@ Random rolls follow what an Unlimited Unknown allows on each line, including the
 | `src/flight.js` | One try, step by step, and as text for a link |
 | `src/figures.js` | The lines from the team's figure guide |
 | `src/airplane.js` | Roll response and the demonstration |
+| `src/scenery.js` | Hangars, cars, silos and the wind farm |
 | `src/world.js` | Sky, ground, glare, cockpit |
 | `src/radio.js`, `setup/` | Radio setup |
 | `test/` | `npm test` |

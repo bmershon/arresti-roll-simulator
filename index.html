@@ -57,6 +57,7 @@
     <g class="stk" id="m-left"><line x1="44" y1="52" x2="44" y2="52"/><circle cx="44" cy="52" r="8"/></g><g class="stk" id="m-right"><line x1="126" y1="52" x2="126" y2="52"/><circle cx="126" cy="52" r="8"/></g>
   </svg><span id="m-say"></span></a>
 <div id="stick" aria-hidden="true"><i></i></div>
+<div id="wide" role="group" aria-label="Width of view"><button id="narrower" aria-label="Narrower view" title="Narrower view: -">−</button><output id="wide-say"></output><button id="wider" aria-label="Wider view" title="Wider view: +">+</button></div>
 <button id="snap" aria-pressed="false" title="Stop on the point when you let go near it"><span id="snap-say">Snap off</span> <kbd>P</kbd></button>
 <div id="keys" aria-hidden="true"><span>Roll</span><kbd class="arrow" data-key="ArrowLeft">←</kbd><kbd class="arrow" data-key="ArrowRight">→</kbd></div>
 <p id="hint" role="status"></p>
@@ -82,12 +83,12 @@
   <div class="row"><button id="go" class="main">Fly</button><a class="button" id="setup" href="setup/">Set up my radio</a></div>
   <div id="planes"></div>
   <details id="how"><summary>How it works</summary>
-  <p class="arrows"><span><kbd class="arrow" data-key="ArrowLeft">←</kbd><kbd class="arrow" data-key="ArrowRight">→</kbd></span> <span><strong>Arrow keys work too.</strong> Hold left or right to roll. No radio needed.</span></p>
+  <p class="arrows"><span><kbd class="arrow" data-key="ArrowLeft">←</kbd><kbd class="arrow" data-key="ArrowRight">→</kbd></span> <span><strong>Arrow keys work too.</strong> Hold one to roll. No radio needed.</span></p>
   <ul class="keys">
-    <li>On a radio, move the right stick sideways to roll. On a touch screen, hold either side.</li>
-    <li>Roll whichever way you like first. An opposite roll goes back the other way.</li>
+    <li>On a radio, use the right stick. On a touch screen, hold either side.</li>
+    <li>Start either way. An opposite roll goes back the other way.</li>
     <li>You get 1.5 seconds to read each roll, then go. Afterwards your try replays over and over. <span class="typed">Press <kbd>Enter</kbd> to refly the same figure, or <kbd>Space</kbd> for a new one. <kbd>Esc</kbd> brings you back here.</span><span class="tapped">Tap <strong>Refly</strong> for the same figure, or <strong>New figure</strong> for a new one. <strong>Menu</strong> brings you back here.</span></li>
-    <li>Going down starts at 2,500 ft. Finish before the bottom of the box, 656 ft up.</li>
+    <li>Down lines start at 2,500 ft. Finish by 656 ft, the bottom of the box.</li>
     <li>Sit still between points and after the last one: any bobble or drift counts.</li>
   </ul>
   </details>

@@ -12,6 +12,7 @@ test('nonsense is ignored', () => {
   assert.deepEqual(clean(null), DEFAULTS);
   assert.deepEqual(clean({ rate: 'fast', on: [], kinds: 'x', one: '<b>', plane: 'ufo', auto: 'yes' }), DEFAULTS);
   assert.equal(clean({ rate: 9999 }).rate, 500);
+  assert.equal(clean({ fov: 500 }).fov, 110);
   assert.equal(fromLink('#foo=1', DEFAULTS), DEFAULTS);
 });
 

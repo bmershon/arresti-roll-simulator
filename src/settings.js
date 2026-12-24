@@ -10,7 +10,7 @@ export const DEFAULTS = {
   sections: true, axes: true, skyLines: false, hills: 0.25, rough: 0.2, glare: 0.3, sunHeight: 40, sunSide: 90, clouds: 0.45, bumps: 0,
   eye: 17 / 12, nose: 7, fov: 68,
 };
-const RANGE = { rate: [90, 500], lag: [0.01, 0.2], goal: [2.5, 10], steady: [2.5, 10], hills: [0, 1], rough: [0, 1], glare: [0, 1], sunHeight: [3, 60], sunSide: [-180, 180], clouds: [0, 1], bumps: [0, 1], eye: [1, 4], nose: [3, 14], fov: [40, 90] };
+const RANGE = { rate: [90, 500], lag: [0.01, 0.2], goal: [2.5, 10], steady: [2.5, 10], hills: [0, 1], rough: [0, 1], glare: [0, 1], sunHeight: [3, 60], sunSide: [-180, 180], clouds: [0, 1], bumps: [0, 1], eye: [1, 4], nose: [3, 14], fov: [40, 110] };
 const ONEOF = { plane: AIRPLANES.map(a => a.id), combos: ['none', 'some', 'all'], rules: ['figures', 'unlimited', 'catalog'], start: ['upright', 'inverted', 'mix'] };
 const LISTS = { on: DEFAULTS.on };
 /** Older links and saves had one list of lines and one of kinds. */

@@ -245,7 +245,7 @@ function idle(dt, now) { went += LEVEL * dt; world.draw({ ...place('level', went
 
 function radioLine() {
   const r = $('radio'), pad = input.pad; r.classList.toggle('on', input.ready); $('setup').textContent = input.ready ? 'Radio setup' : 'Set up my radio';
-  text('radio', input.ready ? (input.own ? 'Your radio is ready.' : 'Your Spektrum radio is ready. Set it up to match your exact stick travel or to use its switches.') : pad ? 'Radio found. Set it up once and it is remembered.' : `No radio seen yet. Plug it in by USB and move a stick, or just ${touchOnly.matches ? 'hold either side of the screen' : 'use the arrow keys'}.`);
+  text('radio', input.ready ? (input.own ? 'Your radio is ready.' : 'Your Spektrum radio is ready. Set it up to match your exact stick travel or to use its switches.') : pad ? 'Radio found. Set it up once and it is remembered.' : `No radio yet. Plug one in by USB and move a stick, or ${touchOnly.matches ? 'hold either side of the screen' : 'use the arrow keys'}.`);
 }
 
 // ---------- settings ----------
@@ -312,7 +312,7 @@ function buildSettings() {
     h('Goal'), slide('Stop within', 'goal', [2.5, 10, 0.5], v => `${v}°`), slide('Then stay within', 'steady', [2.5, 10, 0.5], v => `${v}°`), check('Snap to the point when you let go near it', 'snap', showSnap), check('Replay each try, over and over, until you go on', 'replay'), check('Refly by itself after 3 seconds', 'auto'),
     h('Ground and sky'), check('Section lines', 'sections'), check('Aerobatic box markers and axes', 'axes'), check('Lines in the sky: horizon, 45° and both axes', 'skyLines'),
     slide('Hills', 'hills', [0, 1, 0.05], pct), slide('Uneven ground', 'rough', [0, 1, 0.05], pct), slide('Sun glare', 'glare', [0, 1, 0.05], pct), slide('Sun height', 'sunHeight', [3, 60, 1], v => `${v}°`), slide('Sun direction', 'sunSide', [-180, 180, 5], v => (v ? `${Math.abs(v)}° ${v > 0 ? 'right' : 'left'}` : 'dead ahead')), slide('Clouds', 'clouds', [0, 1, 0.05], pct), slide('Bumpy air', 'bumps', [0, 1, 0.05], pct),
-    h('Your seat'), slide('Eye height above the roll axis', 'eye', [1, 4, 1 / 12], v => `${Math.floor(Math.round(v * 12) / 12)} ft ${Math.round(v * 12) % 12} in`), slide('Cowling height: degrees below straight ahead', 'nose', [3, 14, 0.5], v => `${v}°`), slide('Width of view', 'fov', [40, 90, 1], v => `${v}°`), check('Side windows, for the corner of your eye', 'sides', layoutSides), check("The judges' view of your airplane", 'judge', layoutSides), check('Sound', 'sound', () => sound.set(s.sound)),
+    h('Your seat'), slide('Eye height above the roll axis', 'eye', [1, 4, 1 / 12], v => `${Math.floor(Math.round(v * 12) / 12)} ft ${Math.round(v * 12) % 12} in`), slide('Cowling height: degrees below straight ahead', 'nose', [3, 14, 0.5], v => `${v}°`), slide('Width of view', 'fov', [40, 110, 1], v => `${v}°`, showWide), check('Side windows, for the corner of your eye', 'sides', layoutSides), check("The judges' view of your airplane", 'judge', layoutSides), check('Sound', 'sound', () => sound.set(s.sound)),
     h('Share and radio'), link, said, setup);
 }
 function toggle(open = $('settings').hidden) { if (open) buildSettings(); $('settings').hidden = !open; $('open').setAttribute('aria-expanded', open); (open ? $('close') : $('open')).focus({ preventScroll: true }); if (!open) document.activeElement.blur(); }
@@ -333,6 +333,10 @@ $('share').onclick = e => { share(); e.currentTarget.blur(); };
 $('small-ok').onclick = () => { $('small').hidden = true; };
 $('rewatch').onclick = e => { watch(); e.currentTarget.blur(); };
 const showSnap = () => { $('snap').setAttribute('aria-pressed', s.snap); text('snap-say', s.snap ? 'Snap on' : 'Snap off'); }, toggleSnap = () => { change('snap', !s.snap); showSnap(); if (!$('settings').hidden) buildSettings(); }; showSnap();
+/** Wider shows more of the airplane and the ground, smaller. The number is degrees from top to bottom. */
+const showWide = () => { text('wide-say', `View ${s.fov}°`); $('narrower').disabled = s.fov <= 40; $('wider').disabled = s.fov >= 110; };
+const widen = by => { change('fov', Math.min(110, Math.max(40, s.fov + by))); showWide(); if (!$('settings').hidden) buildSettings(); }; showWide();
+for (const [id, by] of [['narrower', -5], ['wider', 5]]) $(id).onclick = e => { widen(by); e.currentTarget.blur(); };
 $('snap').onclick = e => { toggleSnap(); e.currentTarget.blur(); };
 $('menu').onclick = menu; $('views').onclick = e => { hideViews(); e.currentTarget.blur(); };
 $('reset').onclick = e => { tally = []; showTally(); e.currentTarget.blur(); };
@@ -344,7 +348,7 @@ addEventListener('keydown', e => {
   if (!flying && e.target.tagName === 'INPUT' && (e.code === 'Enter' || (e.code === 'Space' && e.target.checked))) { e.preventDefault(); fly(); return; } // an airplane was just picked
   if (/INPUT|SELECT|BUTTON|SUMMARY|^A$/.test(e.target.tagName)) return;
   if (!flying) { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); fly(); } return; }
-  const act = { Space: () => leave(next), Enter: () => leave(again), KeyN: () => leave(next), KeyR: () => leave(again), KeyV: watch, KeyH: hideViews, KeyP: toggleSnap, KeyD: () => leave(showMe), KeyS: () => toggle(), KeyM: () => { change('sound', !s.sound); sound.set(s.sound); }, Digit1: () => setLook('left'), Digit2: () => setLook('forward'), Digit3: () => setLook('right') }[e.code];
+  const act = { Space: () => leave(next), Enter: () => leave(again), KeyN: () => leave(next), KeyR: () => leave(again), KeyV: watch, KeyH: hideViews, KeyP: toggleSnap, Minus: () => widen(-5), NumpadSubtract: () => widen(-5), Equal: () => widen(5), NumpadAdd: () => widen(5), KeyD: () => leave(showMe), KeyS: () => toggle(), KeyM: () => { change('sound', !s.sound); sound.set(s.sound); }, Digit1: () => setLook('left'), Digit2: () => setLook('forward'), Digit3: () => setLook('right') }[e.code];
   if (act) { e.preventDefault(); act(); }
 });
 const view = $('view');
