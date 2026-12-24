@@ -12,12 +12,15 @@ const LOWER = { half: 2.36, root: .3, le: -.86, chord: .915, sweep: 0, y: -.42, 
 /** Both wings with their struts and wires, for the cockpit and the outside view alike. */
 export function pittsWings(group, ailerons, wire = .005, root = .4) {
   wing(UPPER, RED, group, ailerons); wing({ ...LOWER, root }, RED, group, ailerons);
+  // The struts over the nose make triangles, not posts: they meet on the centerline under the top wing and
+  // spread to both sides of the body. Four from a dark fairing in front, two more behind it.
+  const FRONT = -1.2, REAR = -.74, cup = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), material(null, DARK)); cup.position.set(0, .635, FRONT); cup.scale.set(.05, .05, .13); group.add(cup);
   for (const side of [-1, 1]) {
     const x = 1.95, u = station(UPPER, x), l = station(LOWER, x);
     plate(group, [[l.front + .2, l.y], [l.front + .68, l.y], [(l.front + u.front) / 2 + .55, .12], [u.front + .68, u.y], [u.front + .2, u.y], [(l.front + u.front) / 2 + .33, .12]], side * x, RED);
-    for (const [z0, z1] of [[-1.25, -1.3], [-.72, -.78], [-1.25, -.78]]) rod(group, [side * .3, .12, z0], [side * .36, .63, z1], .014, RED); // struts over the nose
+    for (const [z0, z1] of [[-1.52, FRONT], [-.98, FRONT], [-.68, REAR]]) rod(group, [side * .4, 0, z0], [0, .63, z1], .014, RED); // down to the body, where the feet are hidden
     for (const dz of [0, .06]) rod(group, [side * .34, -.4, -.5 + dz], [side * x, u.y - .03, u.front + .4 + dz], wire, STEEL);
-    rod(group, [side * .36, .62, -1.1], [side * x, l.y + .03, l.front + .4], wire, STEEL);
+    rod(group, [0, .62, FRONT], [side * x, l.y + .03, l.front + .4], wire, STEEL);
   }
 }
 

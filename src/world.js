@@ -2,14 +2,16 @@
 // World: x right, y up, the flight line runs toward -z. The camera stays at the middle and the
 // ground slides past, repeating every 16 miles, so long flights stay precise.
 import * as THREE from 'three';
+import { rod as tube } from './airframe.js';
 import { buildModel } from './model.js';
+import { monoplane, MONOPLANES } from './monoplanes.js';
 import { decathlonFrame, decathlonWings, GOLD } from './decathlon.js';
 import { pittsWings, RED } from './pitts.js';
 
 THREE.ColorManagement.enabled = false; // colours are picked by eye, as shown
 const MILE = 1609.344, WRAP = 16 * MILE, DEG = Math.PI / 180;
 export const TURN = { left: 67, forward: 0, right: -67 }; // degrees to the left: how far a pilot's head turns
-const INSET_FOV = 66, SEAT = 19 / 12 * .3048;
+const INSET_FOV = 66, SEAT = 19 / 12 * .3048, EYE = 17 / 12 * .3048; // EYE: the starting eye height in settings.js
 /** Leaning to the side to look down behind the wing: degrees to the left, degrees down, metres to the right. */
 const OVER = { 'over-left': [106, 41, -.5], 'over-right': [-106, 41, .5] };
 /** The chief judge's eye: seated, 3 ft up, level with the middle of the box and back from its edge. The
@@ -121,50 +123,62 @@ function shaded(mesh, shade) {
   mesh.geometry.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3)); mesh.material.vertexColors = true; return mesh;
 }
 
-/** The view out of an Extra 330SC, the red Pitts or the Super Decathlon. Metres; the origin is the wing's upper surface below your eye. */
+/** The view out of one of the monoplanes, the red Pitts or the Super Decathlon. Metres; the origin is the wing's upper surface below your eye. */
 function buildCockpit(kind) {
   const pitts = kind === 'pitts', cabin = kind === 'decathlon';
-  const group = new THREE.Group(), yellow = pitts ? RED : cabin ? GOLD : '#f7cf0a', dark = '#1d2226', ailerons = [];
+  const mono = monoplane(kind), W = mono.wing, H = W.half, K = H / 3.75, [S0, S1] = mono.paint.tip ? [H - .22, H] : [2.75 * K, 3.3 * K]; // the stripe or dark tip; K: places are for a 7.5 m span
+  const bones = kind === 'panzl'; // a bare tube frame round a small panel
+  const radial = !!mono.round && !pitts && !cabin; // a round cowling, centered on the roll axis
+  const group = new THREE.Group(), main = pitts ? RED : cabin ? GOLD : mono.paint.main, { stripe, chord, tip, root, lines } = mono.paint, skinColor = mono.paint.wing ?? main, ailerons = [];
   const thick = (u, t) => 5 * t * (.2969 * Math.sqrt(u) - .126 * u - .3516 * u * u + .2843 * u ** 3 - .1036 * u ** 4);
-  // Measured from a 330SC three-view, scaled to its 7.5 m span: nearly no sweep, and flat across the top.
-  const wing = s => { const f = s / 3.75, le = -1.93 + .23 * f, c = 1.807 - .987 * f, t = .15 - .026 * f; return { le, c, t, y: -.211 + .085 * f }; }; // 3 in lower than drawn, with the eye, below the roll axis
+  // Nearly no sweep, and flat across the top.
+  const wing = s => { const f = s / H, le = W.le - mono.eye + W.sweep * f, c = W.root + (W.tip - W.root) * f, t = .15 - .026 * f; return { le, c, t, y: W.y + .035 + .085 * f }; }; // 3 in lower than drawn, with the eye, below the roll axis
   const outline = (s, a, b) => { const w = wing(s), up = [], n = 9; for (let i = 0; i <= n; i++) { const u = a + (b - a) * (i / n) ** (a ? 1 : 1.7); up.push([w.le + u * w.c, thick(u, w.t) * w.c]); } return [...up, ...up.slice().reverse().map(([z, y]) => [z, -y])]; };
+  const front = new THREE.Group(); group.add(front);
+  const strip = (a, b, color, to = front) => { const p = []; for (let i = 0; i < a.length - 1; i++) p.push(...a[i], ...b[i], ...a[i + 1], ...a[i + 1], ...b[i], ...b[i + 1]); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); to.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }))); };
   if (pitts) pittsWings(group, ailerons); else if (cabin) { decathlonWings(group, ailerons); decathlonFrame(group); } else for (const side of [-1, 1]) {
     const put = s => ([z, y]) => [side * s, wing(s).y + y, z];
     const part = (list, a, b, color) => shaded(skin(list.map(s => outline(s, a, b)), list.map(put), color), (x, y, z) => { const w = wing(Math.abs(x)), u = (z - w.le) / w.c; return (1 - .3 * (1 - THREE.MathUtils.smoothstep(Math.abs(x), .5, 1.25))) * (1 - .14 * THREE.MathUtils.smoothstep(u, .3, 1)); }); // darker by the body and toward the back
-    group.add(part([.56, 2.75], 0, .72, yellow), part([2.75, 3.3], 0, .72, dark), part([3.3, 3.75], 0, .72, yellow), part([.56, 1], .72, 1, yellow));
+    // Painted with a stripe across the wing, or in bands along it.
+    if (chord) for (const [a, b, color] of chord) { if (a < .72) group.add(part([radial ? .42 : .56, H], a, Math.min(b, .72), color)); if (b > .72) group.add(part([radial ? .42 : .56, 1], Math.max(a, .72), b, color)); }
+    else { group.add(part([.56, S0], 0, .72, skinColor), part([S0, S1], 0, .72, tip ?? stripe), part([.56, 1], .72, 1, skinColor)); if (S1 < H) group.add(part([S1, H], 0, .72, skinColor)); }
+    for (let i = 1; i < (root?.length ?? 0); i++) { // the jagged root, laid just over the skin
+      const [[u0, s0], [u1, s1]] = [root[i - 1], root[i]], n = 8, on = (s, u) => { const w = wing(s); return new THREE.Vector3(side * s, w.y + thick(u, w.t) * w.c + .004, w.le + u * w.c); }; if (u1 <= u0) continue;
+      const us = Array.from({ length: n + 1 }, (_, k) => u0 + (u1 - u0) * (k / n) ** (u0 ? 1 : 1.7)); strip(us.map(u => on(.5, u)), us.map(u => on(s0 + (s1 - s0) * (u - u0) / (u1 - u0), u)), tip, group);
+    }
     const hinge = new THREE.Group(), z = wing(2).le + .72 * wing(2).c, y = wing(2).y; hinge.position.set(0, y, z);
     // The hinge line runs slightly forward toward the tip; turning about it keeps the aileron on the wing.
-    const p = wing(1), q = wing(3.72), axis = new THREE.Vector3(side * 2.72, q.y - p.y, (q.le + .72 * q.c) - (p.le + .72 * p.c)).normalize().multiplyScalar(side);
-    for (const [a, b, color] of [[1, 2.75, yellow], [2.75, 3.3, dark], [3.3, 3.72, yellow]]) { const m = part([a, b], .725, 1, color); m.position.set(0, -y, -z); hinge.add(m); }
+    const p = wing(1), q = wing(H - .03), axis = new THREE.Vector3(side * (H - 1.03), q.y - p.y, (q.le + .72 * q.c) - (p.le + .72 * p.c)).normalize().multiplyScalar(side);
+    for (const [a, b, color] of chord ? [[1, H - .03, chord.at(-1)[2]]] : tip ? [[1, H - .03, skinColor]] : [[1, S0, skinColor], [S0, S1, stripe], [S1, H - .03, skinColor]]) { const m = part([a, b], .725, 1, color); m.position.set(0, -y, -z); hinge.add(m); }
     group.add(hinge); ailerons.push({ hinge, axis, side });
   }
   for (const side of [-1, 1]) {
     // Wingtip sight: a rod along the flight path with a triangle on its tail, abeam your eye.
-    const metal = new THREE.MeshLambertMaterial({ color: '#15181b' }), x = side * (pitts ? 2.02 : cabin ? 1.75 : 3.79), y0 = pitts ? .1 : cabin ? .38 : wing(3.75).y + .01; // with struts, it hangs on one
+    const metal = new THREE.MeshLambertMaterial({ color: '#15181b' }), x = side * (pitts ? 2.02 : cabin ? 1.75 : H + .04), y0 = pitts ? .1 : cabin ? .38 : wing(H).y + .01; // with struts, it hangs on one
     const rod = (y1, z1, y2, z2, w = .007) => { const len = Math.hypot(y2 - y1, z2 - z1), m = new THREE.Mesh(new THREE.BoxGeometry(w, w, len), metal); m.position.set(x, y0 + (y1 + y2) / 2, (z1 + z2) / 2); m.rotation.x = -Math.atan2(y2 - y1, z2 - z1); group.add(m); };
     rod(0, -1.95, 0, .1, .016); rod(0, -.08, .36, -.08); rod(.36, -.08, 0, -.44); rod(0, -.08, .18, -.26);
   }
-  // An Extra 330SC from the seat: no canopy frame in front, a wide cowling falling away behind the
+  // A monoplane from the seat: no canopy frame in front, a wide cowling falling away behind the
   // dark hood of the instrument panel. Shaped by eye from cockpit photos.
-  const front = new THREE.Group(); group.add(front);
   // Each ring is a rounded box, squarer toward the front, where the cowling has shoulders over the cylinders.
-  const LOW = .05, ring = ([z, top, half], e = .82 - .11 * Math.min(1, (-.62 - z) / 1.6)) => Array.from({ length: 33 }, (_, i) => { const a = Math.PI * i / 32, c = Math.cos(a); return [half * Math.sign(c) * Math.abs(c) ** e, LOW + (top - LOW) * Math.sin(a) ** e]; });
-  const nose = cabin ? [[-2.38, .34, .3], [-2.36, .42, .4], [-2.28, .47, .44], [-2.1, .5, .455], [-1.75, .52, .455], [-1.4, .53, .45], [-1.15, .535, .445], [-.9, .54, .43], [-.76, .54, .4]] : pitts ? [[-2.28, .34, .3], [-2.26, .42, .4], [-2.2, .47, .45], [-2.05, .5, .475], [-1.7, .53, .475], [-1.35, .56, .462], [-1.1, .58, .45], [-.85, .597, .438], [-.62, .605, .43]] : [[-2.74, .4, .38], [-2.72, .485, .49], [-2.66, .555, .555], [-2.5, .6, .592], [-2.2, .628, .612], [-1.8, .65, .612], [-1.4, .668, .598], [-1.05, .682, .562], [-.62, .69, .565]];
-  const flat = nose.map(([z]) => ([x, y]) => [x, y, z]);
+  const LOW = radial ? 0 : .05, ring = ([z, top, half], e = radial ? 1 : .82 - .11 * Math.min(1, (-.62 - z) / 1.6)) => Array.from({ length: 33 }, (_, i) => { const a = Math.PI * i / 32, c = Math.cos(a); return [half * Math.sign(c) * Math.abs(c) ** e, LOW + (top - LOW) * Math.sin(a) ** e]; });
+  const nose = cabin ? [[-2.38, .34, .3], [-2.36, .42, .4], [-2.28, .47, .44], [-2.1, .5, .455], [-1.75, .52, .455], [-1.4, .53, .45], [-1.15, .535, .445], [-.9, .54, .43], [-.76, .54, .4]] : pitts ? [[-2.28, .34, .3], [-2.26, .42, .4], [-2.2, .47, .45], [-2.05, .5, .475], [-1.7, .53, .475], [-1.35, .56, .462], [-1.1, .58, .45], [-.85, .597, .438], [-.62, .605, .43]] : mono.nose;
+  const deck = radial ? nose.slice(0, 8) : nose, flat = deck.map(([z]) => ([x, y]) => [x, y, z]);
   const soft = THREE.MathUtils.smoothstep; // a little shade down the sides, round the front edge and under the hood
-  front.add(shaded(skin(nose.map(r => ring(r)), flat, yellow, true, false), (x, y, z) => (.64 + .36 * soft(y, .22, .62)) * (.8 + .2 * soft(z, nose[0][0], nose[0][0] + .32)) * (1 - .22 * soft(z, -1.1, -.62))));
-  const rim = cabin ? [-.62, .56, .43] : nose[8], wide = rim[2] / .565, edge = ring(rim, cabin ? .3 : undefined), black = color => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
+  front.add(shaded(skin(deck.map(r => ring(r)), flat, main, true, false), (x, y, z) => (.64 + .36 * soft(y, .22, .62)) * (.8 + .2 * soft(z, nose[0][0], nose[0][0] + .32)) * (1 - .22 * soft(z, -1.1, -.62))));
+  // The Sukhoi's panel: flat on top, with its corners cut off at 45 degrees. The same count of points as a ring.
+  const flatTop = (half, top, cut) => { const right = [...Array.from({ length: 6 }, (_, i) => [half, LOW + (top - cut - LOW) * i / 6]), ...Array.from({ length: 6 }, (_, i) => [half - cut * i / 6, top - cut + cut * i / 6]), ...Array.from({ length: 4 }, (_, i) => [(half - cut) * (1 - i / 4), top])]; return [...right, [0, top], ...right.toReversed().map(([x, y]) => [-x, y])]; };
+  const rim = cabin ? [-.62, .56, .43] : nose[8], wide = rim[2] / .565, edge = radial ? flatTop(.48, rim[1], .27) : ring(rim, cabin ? .3 : undefined), black = color => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
   // The hood: a dark lip that follows the cowling, then the cockpit sides running back past you.
   const lip = (grow, z) => edge.map(([x, y]) => new THREE.Vector3(x * grow, LOW + (y - LOW) * grow, z));
-  const strip = (a, b, color, to = front) => { const p = []; for (let i = 0; i < a.length - 1; i++) p.push(...a[i], ...b[i], ...a[i + 1], ...a[i + 1], ...b[i], ...b[i + 1]); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); to.add(new THREE.Mesh(g, black(color))); };
-  strip(lip(1.006, -.68), lip(1.01, -.59), '#101314'); strip(lip(1.01, -.59), lip(.955, -.575), '#23292d'); strip(lip(.955, -.575), lip(.94, -.73), '#08090a');
+  strip(lip(1.006, -.68), lip(1.01, -.59), '#101314'); strip(lip(1.01, -.59), lip(radial ? .975 : .955, -.575), '#23292d'); if (!radial) strip(lip(.955, -.575), lip(.94, -.73), '#08090a');
+  if (radial) strip(ring(nose[7]).map(([x, y]) => new THREE.Vector3(x * 1.003, y + .003, -1.05)), lip(1.006, -.68), '#171b1e'); // a dull black cover from the deck up to the panel
   // The sides belong to the airplane, not to your seat: they stay above the wing however low you sit.
   for (const side of [-1, 1]) {
-    const run = [[-.78, .04], [-.6, .1], [-.35, .2], [0, .25], [.5, .28], [1.1, .34]], wall = (x, dy) => run.map(([z, y]) => new THREE.Vector3(side * x * wide, y + dy, z));
-    strip(wall(.575, 0), wall(.52, .012), '#23282b', group); strip(wall(.52, .012), wall(.5, -.8), '#101314', group); strip(wall(.575, 0), wall(.575, pitts ? -.7 : -.45), yellow, group);
+    const run = [[-.78, .04], [-.6, .1], [-.35, .2], [0, .25], [.5, .28], [1.1, .34]], wall = (x, dy) => run.map(([z, y]) => new THREE.Vector3(side * x * wide, y + dy + (radial ? .15 : 0), z));
+    strip(wall(.575, 0), wall(.52, .012), radial ? '#80847b' : '#23282b', group); strip(wall(.52, .012), wall(.5, -.8), radial ? '#4b4f4a' : '#101314', group); strip(wall(.575, 0), wall(.575, pitts ? -.7 : radial ? -.8 : -.45), main, group);
   }
-  const face = new THREE.Shape(lip(.94, 0).map(v => new THREE.Vector2(v.x, v.y))), board = new THREE.Mesh(new THREE.ShapeGeometry(face), black('#15191b')); board.position.z = -.725; front.add(board);
+  const face = new THREE.Shape(lip(radial ? .985 : .94, 0).map(v => new THREE.Vector2(v.x, v.y))), board = new THREE.Mesh(new THREE.ShapeGeometry(face), black(radial ? '#8d9188' : bones ? '#0a0c0d' : '#15191b')); board.position.z = radial ? -.6 : -.725; front.add(board);
   const under = new THREE.Mesh(new THREE.PlaneGeometry(1.14 * wide, 1.2), black('#0b0d0e')); under.position.set(0, LOW - .59, -.727); front.add(under); // the dark below the panel
   const shelf = new THREE.Mesh(new THREE.PlaneGeometry(1.14 * wide, .17).rotateX(-Math.PI / 2), black('#0b0d0e')); shelf.position.set(0, LOW + .003, -.645); front.add(shelf);
   const plate = (w, h, x, y, map) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w * wide, h * wide), new THREE.MeshBasicMaterial({ map })); m.position.set(x * wide, rim[1] - (.69 - y) * wide, -.72); front.add(m); return m; };
@@ -182,15 +196,44 @@ function buildCockpit(kind) {
     [speed, height, load, power].forEach((d, i) => plate(.115, .115, -.4 + i * .135, .59, d)); [power, speed, height].forEach((d, i) => plate(.115, .115, -.33 + i * .135, .455, d)); plate(.2, .25, .32, .53, radios);
     const compass = new THREE.Mesh(new THREE.BoxGeometry(.075, .06, .06), black('#0c0e0f')); compass.position.set(0, .59, -.66); front.add(compass);
     const card = new THREE.Mesh(new THREE.PlaneGeometry(.055, .03), new THREE.MeshBasicMaterial({ map: paint(110, 60, g => { g.fillStyle = '#050607'; g.fillRect(0, 0, 110, 60); g.fillStyle = g.strokeStyle = '#e9eded'; g.font = '600 30px Arial'; g.textAlign = 'center'; g.fillText('N', 55, 50); g.lineWidth = 3; for (let x = 7; x < 110; x += 16) { g.beginPath(); g.moveTo(x, 4); g.lineTo(x, 18); g.stroke(); } }) })); card.position.set(0, .6, -.629); front.add(card);
+  } else if (radial) { // laid out after a photo of the museum's Su-26M; places are metres on the panel
+    const add = (g, x, y, z, m) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); front.add(o); return o; }, round = (r, x, y, map) => { add(new THREE.CircleGeometry(r * 1.1, 32), x, y, -.597, black('#1a1d1c')); add(new THREE.CircleGeometry(r, 40), x, y, -.595, new THREE.MeshBasicMaterial({ map })); };
+    for (const side of [-1, 1]) { // where your legs go, either side of the pedestal
+      const well = new THREE.Shape(); well.moveTo(-.16, -.3); well.lineTo(-.16, .2); well.absellipse(0, .2, .16, .13, Math.PI, 0, true); well.lineTo(.16, -.3); add(new THREE.ShapeGeometry(well, 20), side * .265, 0, -.598, black('#0c0f0f'));
+    }
+    round(.052, -.125, .51, speed); round(.052, 0, .505, load); round(.052, .13, .51, power); // the top row
+    round(.053, -.243, .437, height); round(.052, -.095, .393, height); round(.05, .015, .393, speed); round(.038, .127, .4, power); round(.05, .228, .428, load); round(.026, .313, .405, power);
+    add(new THREE.PlaneGeometry(.075, .016), -.355, .378, -.596, black('#c3202a')).rotation.z = .5; add(new THREE.CircleGeometry(.016, 20), .378, .372, -.596, black('#c3202a')); // canopy release, and a knob
+    for (let i = 0; i < 4; i++) { add(new THREE.CircleGeometry(.011, 16), -.06 + i * .04, .29, -.596, black('#2a2d2b')); add(new THREE.PlaneGeometry(.006, .02), -.06 + i * .04, .296, -.594, black('#d9dcd6')); } // switches
+    add(new THREE.PlaneGeometry(.17, .11), 0, .19, -.596, new THREE.MeshBasicMaterial({ map: paint(170, 110, g => { g.fillStyle = '#0b0d0d'; g.fillRect(0, 0, 170, 110); g.fillStyle = '#1b2023'; g.fillRect(8, 8, 154, 42); g.fillRect(8, 58, 154, 42); g.font = '600 26px Arial'; g.fillStyle = '#f4b52a'; g.fillText('123.450', 28, 39); g.fillStyle = '#7be08a'; g.fillText('1200', 50, 89); }) }));
+    add(new THREE.BoxGeometry(.15, .055, .05), 0, .592, -.6, black('#0d0f0f')); add(new THREE.PlaneGeometry(.05, .02), 0, .594, -.574, black('#39403f')); // the box on top
+  } else if (bones) { // after a photo of a Panzl's cockpit: one dial either side of the card, the engine monitor under it
+    const add = (g, x, y, z, color) => { const o = new THREE.Mesh(g, color.isMaterial ? color : black(color)); o.position.set(x, y, z); front.add(o); };
+    const sheet = (h, top, r) => { const p = new THREE.Shape(); p.moveTo(-h, .34); p.lineTo(-h, top - r); p.quadraticCurveTo(-h, top, r - h, top); p.lineTo(h - r, top); p.quadraticCurveTo(h, top, h, top - r); p.lineTo(h, .34); return new THREE.ShapeGeometry(p); };
+    add(sheet(.31, .652, .11), 0, 0, -.652, '#4a5054'); add(sheet(.304, .646, .106), 0, 0, -.65, '#1d2224');
+    for (const [x, map] of [[-.205, speed], [.205, load]]) { add(new THREE.CircleGeometry(.064, 40), x, .553, -.648, '#07090a'); add(new THREE.CircleGeometry(.058, 40), x, .553, -.646, new THREE.MeshBasicMaterial({ map })); }
+    for (const side of [-1, 1]) {
+      add(new THREE.CircleGeometry(.013, 20), side * .272, .462, -.646, '#c3202a'); add(new THREE.CircleGeometry(.013, 20), side * .165, .455, -.646, '#8b9296');
+      const run = [[.3, .44, -.66], [.485, .46, -.3], [.49, .475, .2], [.49, .5, 1]]; for (let i = 0; i < 3; i++) tube(front, [side * run[i][0], run[i][1], run[i][2]], [side * run[i + 1][0], run[i + 1][1], run[i + 1][2]], .017, '#eceeec');
+      tube(front, [side * .31, .47, -.68], [side * .44, .05, -.42], .013, '#eceeec'); tube(front, [side * .485, .46, -.3], [side * .44, .05, -.42], .013, '#eceeec');
+    }
+    add(new THREE.PlaneGeometry(.2, .13), 0, .42, -.645, new THREE.MeshBasicMaterial({ map: paint(200, 130, g => { g.fillStyle = '#0d1011'; g.fillRect(0, 0, 200, 130); g.fillStyle = '#9db07a'; g.fillRect(24, 22, 152, 40); g.fillStyle = '#1d2a14'; g.font = '600 22px Menlo, monospace'; g.fillText('2700 24.5', 36, 50); g.fillStyle = '#c9cecf'; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(40 + i * 40, 96, 9, 0, 7); g.fill(); } }) }));
   } else { plate(.115, .115, -.21, .5, height); plate(.115, .115, -.34, .46, speed); plate(.115, .115, .21, .5, load); plate(.115, .115, .34, .46, power); plate(.09, .09, -.27, .375, power); plate(.09, .09, .27, .375, speed); }
   // Seams where the cowling comes off, and the propeller, a blur you look through.
   const over = (z, [i, k]) => { const [, top, half] = nose[i], [, top2, half2] = nose[i + 1]; return ring([z, top + (top2 - top) * k, half + (half2 - half) * k]).map(([x, y]) => new THREE.Vector3(x * 1.004, y + .003, z)); };
-  const seam = k => over(nose[6][0] + (nose[7][0] - nose[6][0]) * k, [6, k]); strip(seam(.497), seam(.531), pitts ? '#5e0a0e' : cabin ? '#8a5a06' : '#8d7407');
-  const blur = (r0, r1, color, opacity) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 72), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false })); m.position.set(0, .1, nose[0][0] - .12); front.add(m); };
+  const seam = k => over(nose[6][0] + (nose[7][0] - nose[6][0]) * k, [6, k]); strip(seam(.497), seam(.531), pitts ? '#5e0a0e' : cabin ? '#8a5a06' : mono.paint.seam);
+  if (lines && !pitts && !cabin) { // painted lines running down the cowling, both sides alike
+    const spot = (z, i) => { const p = ring(z), k = Math.floor(i), a = p[k], b = p[k + 1]; return new THREE.Vector3(a[0] + (b[0] - a[0]) * (i - k), a[1] + (b[1] - a[1]) * (i - k) + .012, z[0]); }, row = nose.slice(1, 8), run = (a, b) => (z, k) => a + (b - a) * k / (row.length - 1);
+    for (const [[a0, b0], [a1, b1]] of lines.slice(1)) for (const flip of [x => x, x => 32 - x]) strip(row.map((z, k) => spot(z, flip(run(a0, a1)(z, k)))), row.map((z, k) => spot(z, flip(run(b0, b1)(z, k)))), lines[0]);
+  }
+  if (radial) { // the Sukhoi's metal lip
+    const lip = ([z, top, half]) => ring([z, top, half]).map(([x, y]) => new THREE.Vector3(x * 1.003, y + .003, z)); strip(lip(nose[0]), lip(nose[1]), '#aab2b5'); strip(lip(nose[1]), lip(nose[2]), mono.paint.lip);
+  }
+  const blur = (r0, r1, color, opacity) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 72), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false })); m.position.set(0, radial ? 0 : .1, nose[0][0] - .12); front.add(m); };
   blur(.1, 1, '#20262a', .045); blur(1, 1.02, '#ffffff', .05);
   // The sighting post on the nose.
-  const post = new THREE.Mesh(new THREE.BoxGeometry(.009, .16, .009), black('#0c0e0f')); post.position.set(0, pitts ? .65 : cabin ? .62 : .745, -1.0); front.add(post);
-  return { group, front, ailerons, edge: pitts || cabin ? [2.15, .5] : [2.66, .56] }; // edge: how far ahead and how high the far end of the cowling is
+  const post = new THREE.Mesh(new THREE.BoxGeometry(.009, .16, .009), black('#0c0e0f')); post.position.set(0, pitts ? .65 : cabin ? .62 : radial ? .59 : .745, -1.0); front.add(post);
+  return { group, front, ailerons, radial, edge: pitts || cabin ? [2.15, .5] : [-nose[2][0], nose[2][1] + .005] }; // edge: how far ahead and how high the far end of the cowling is
 }
 
 /** Five blue tents in a line where the judges sit. Five times real size, like the box markers. */
@@ -227,6 +270,10 @@ export class World {
     this.cockpits = {};
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vN; void main(){ vN=position.xy; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: GLARE_F }));
     quad.frustumCulled = false; this.front.add(quad);
+    // A see-through window is drawn off screen first, then laid over the main view.
+    this.panes = {}; this.glass = new THREE.Scene(); this.pane = { uMap: { value: null }, uOpacity: { value: 1 } };
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: this.pane, transparent: true, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'uniform sampler2D uMap; uniform float uOpacity; varying vec2 vUv; void main(){ gl_FragColor=vec4(texture2D(uMap,vUv).rgb,uOpacity); }' }));
+    sheet.frustumCulled = false; this.glass.add(sheet);
     this.turn = 0; this.body = new THREE.Quaternion(); this.m = new THREE.Matrix4();
   }
 
@@ -237,14 +284,17 @@ export class World {
     u.uSections.value = +s.sections; this.axes = s.axes; u.uLines.value = +s.skyLines;
     u.uSun.value.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); this.sun.position.copy(u.uSun.value); this.showSun.position.copy(u.uSun.value);
     if (this.model) this.show.remove(this.model.group); this.model = this.models[s.plane] ||= buildModel(s.plane); this.show.add(this.model.group);
-    const kind = ['pitts', 'decathlon'].includes(s.plane) ? s.plane : 'extra'; if (this.cockpit) this.inside.remove(this.cockpit.group); this.cockpit = this.cockpits[kind] ||= buildCockpit(kind); this.inside.add(this.cockpit.group);
+    const kind = s.plane in MONOPLANES || ['pitts', 'decathlon'].includes(s.plane) ? s.plane : '330sc'; if (this.cockpit) this.inside.remove(this.cockpit.group); this.cockpit = this.cockpits[kind] ||= buildCockpit(kind); this.inside.add(this.cockpit.group);
     this.eye = s.eye * .3048; this.fov = s.fov;
     // The airplane stays put whatever your height. From 1 ft 7 in up, the far edge of the cowling sits s.nose degrees below straight ahead.
-    this.cockpit.front.position.y = SEAT - this.cockpit.edge[0] * Math.tan(s.nose * DEG) - this.cockpit.edge[1];
+    // A radial's cowling stays centered on the roll axis instead, and your eye sits .725 m above it: an inch over the drawing, which felt low. The seat settings move it from there.
+    // 7: the starting cowling height in settings.js. Below .56 m the cowling would hide the horizon.
+    if (this.cockpit.radial) { this.eye = Math.max(.56, .725 + this.eye - EYE + 2.8 * (Math.tan(s.nose * DEG) - Math.tan(7 * DEG))); this.cockpit.front.position.y = 0; }
+    else this.cockpit.front.position.y = SEAT - this.cockpit.edge[0] * Math.tan(s.nose * DEG) - this.cockpit.edge[1];
   }
 
   /** pitch and roll in degrees; look: 'left' | 'forward' | 'right'; along and alt in metres.
-   *  insets: small extra views, [{ x, y, w, h, look }] in page pixels. */
+   *  insets: small extra views, [{ x, y, w, h, look, opacity }] in page pixels. */
   draw({ pitch, roll, along, across, alt, aileron, look, dt, insets = [], judge = null }) {
     const p = pitch * DEG, r = roll * DEG, f = new THREE.Vector3(0, Math.sin(p), -Math.cos(p)), up0 = new THREE.Vector3(0, Math.cos(p), Math.sin(p)), right0 = new THREE.Vector3(1, 0, 0);
     const right = right0.clone().multiplyScalar(Math.cos(r)).addScaledVector(up0, -Math.sin(r)), up = up0.multiplyScalar(Math.cos(r)).addScaledVector(right0, Math.sin(r));
@@ -262,10 +312,13 @@ export class World {
     this.tents.position.set(BOX_HALF + JUDGE.back - across, 0, -wrap(-along)); this.tents.visible = this.axes;
     this.gl.setScissorTest(false); this.gl.setViewport(0, 0, w, h); this.view(this.turn, this.fov, w / h);
     this.gl.setScissorTest(true);
-    for (const { x, y, w: iw, h: ih, look: l } of insets) { // y down from the top of the page
+    for (const { x, y, w: iw, h: ih, look: l, opacity = 1 } of insets) { // y down from the top of the page
       this.gl.setViewport(x, h - y - ih, iw, ih); this.gl.setScissor(x, h - y - ih, iw, ih);
-      if (OVER[l]) { const [turn, down, lean] = OVER[l]; this.near.position.set(lean, this.eye, 0).applyQuaternion(this.body); this.view(turn, 74, iw / ih, down); this.near.position.set(0, this.eye, 0).applyQuaternion(this.body); continue; }
-      this.view(TURN[l], 2 * Math.atan(Math.tan(INSET_FOV * DEG / 2) * Math.max(1, 1.5 * ih / iw)) / DEG, iw / ih); // a tall window sees more up and down, not less to the sides
+      const pane = opacity < 1 ? this.panes[l] ||= new THREE.WebGLRenderTarget(1, 1, { samples: 4 }) : null;
+      if (pane) { pane.setSize(Math.round(iw * ratio), Math.round(ih * ratio)); this.gl.setRenderTarget(pane); }
+      if (OVER[l]) { const [turn, down, lean] = OVER[l]; this.near.position.set(lean, this.eye, 0).applyQuaternion(this.body); this.view(turn, 74, iw / ih, down); this.near.position.set(0, this.eye, 0).applyQuaternion(this.body); }
+      else this.view(TURN[l], 2 * Math.atan(Math.tan(INSET_FOV * DEG / 2) * Math.max(1, 1.5 * ih / iw)) / DEG, iw / ih); // a tall window sees more up and down, not less to the sides
+      if (pane) { this.gl.setRenderTarget(null); this.pane.uMap.value = pane.texture; this.pane.uOpacity.value = opacity; this.gl.render(this.glass, this.flat); }
     }
     if (judge) { const { x, y, w: iw, h: ih } = judge; this.gl.setViewport(x, h - y - ih, iw, ih); this.gl.setScissor(x, h - y - ih, iw, ih); this.fromJudge(along, across, alt, aileron, iw / ih); }
     this.gl.setScissorTest(false);

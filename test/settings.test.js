@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clean, toLink, fromLink, DEFAULTS } from '../src/settings.js';
+import { clean, toLink, fromLink, load, save, DEFAULTS } from '../src/settings.js';
 
 test('a link carries the airplane and rolls to a teammate', () => {
   const mine = clean({ plane: '330sc', rate: 420, on: ['up.four', 'down.part'], one: '1 3/4, 3x4', skyLines: true, hills: 0 });
@@ -19,4 +19,25 @@ test('each line has its own rolls, and older links still work', () => {
   assert.deepEqual(clean({ lines: ['up'], kinds: ['four', 'part'] }).on, ['up.part', 'up.four']);
   assert.deepEqual(fromLink('#lines=down&kinds=eight', DEFAULTS).on, ['down.eight']);
   assert.deepEqual(fromLink('#on=up.four,level.full,up.bogus', DEFAULTS).on, ['level.full', 'up.four']);
+});
+
+test('a Pitts or Sukhoi saved or shared at its old rate gets the new one', () => {
+  assert.equal(clean({ plane: 'pitts', rate: 240 }).rate, 180);
+  assert.equal(fromLink('#plane=pitts&rate=240', clean({})).rate, 180);
+  assert.equal(clean({ plane: 'sukhoi', rate: 380 }).rate, 360);
+  assert.equal(clean({ plane: 'own', rate: 240 }).rate, 240);
+});
+
+test('a link spells out the airplane, even at the starting values', () => {
+  const url = toLink(DEFAULTS, 'https://example.com/x/');
+  assert.equal(url, 'https://example.com/x/#plane=330sc&rate=420&lag=0.02');
+  const got = fromLink(new URL(url).hash, clean({ plane: 'pitts', rate: 180, lag: 0.1, clouds: 1 }));
+  assert.deepEqual(got, DEFAULTS);
+});
+
+test('a save at the old starting lag moves to 20 ms, but a chosen 64 ms is kept', t => {
+  let kept = ''; globalThis.localStorage = { getItem: () => kept, setItem: (k, v) => { kept = v; } }; t.after(() => delete globalThis.localStorage);
+  kept = JSON.stringify({ ...DEFAULTS, lag: 0.064, seat: 15 }); assert.equal(load().lag, 0.02);
+  kept = JSON.stringify({ ...DEFAULTS, lag: 0.1, seat: 15 }); assert.equal(load().lag, 0.1);
+  save(clean({ lag: 0.064 })); assert.equal(load().lag, 0.064);
 });

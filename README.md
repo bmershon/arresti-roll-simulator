@@ -24,10 +24,11 @@ Then open http://localhost:8090/ in Chrome. There is nothing to install or build
 | Start the replay over | V |
 | Show me (a perfect one) | D |
 | Look left, ahead, right | 1, 2, 3 |
+| Hide or show the other views | H |
 | Settings, sound | S, M |
 | Back to the menu, to pick another airplane | Esc |
 
-After each try it replays in real time, over and over until you refly it or go on, with your stick or keys moving just as you moved them. Two strips run along with it: your stick above, the airplane below, and a white mark where letting go would have been perfect. Turn this off in Settings.
+After each try it replays in real time, over and over until you refly it or go on, with your stick or keys moving just as you moved them. Two strips run along with it: your stick above (up is right, down is left), the airplane below, and a white mark where letting go would have been perfect. Turn this off in Settings.
 
 The rolls come from real figures: the lines of the 151 unknown figures in the USA Advanced Team 2027 Pilot Figure Guide, so you only practice combinations that were proposed for that kind of line. Each starts upright or inverted as the figure does, and Settings can limit you to one or the other. Lines with a flick are skipped until the simulator can fly one. The card shows only your roll, dashed red where you are inverted; the whole figure is ghosted beside the judges' view, with your line lit up. The drawings are cropped from the team's guide into `figures/`, which is not in git; without them that panel is hidden. Settings has a table to choose which kinds of rolls you get on each line, and can switch to random contest rolls instead.
 
@@ -39,11 +40,11 @@ The *Judges' view* window shows your airplane as the judges see it, seated with 
 
 The ground has a different landmark on each side, so you can count quarter turns going down: a runway on the left, hangars and a wood ahead, a pond on the right and a yellow field behind.
 
-Small windows at the sides stand in for peripheral vision, with a look down over each shoulder below them: both wingtips while you look ahead, or the nose while you look at a wingtip. Click one to look that way for the current roll; every roll starts looking straight ahead. Turn them off in Settings.
+Small windows at the sides stand in for peripheral vision, with a look down over each shoulder below them: both wingtips while you look ahead, or the nose while you look at a wingtip. Looking ahead on level and 45 down lines they turn mostly transparent, so the horizon shows through out to the edges of the screen. Click one to look that way for the current roll; every roll starts looking straight ahead. Turn them off in Settings.
 
 **Radio:** a Spektrum NX radio in game controller mode works as soon as you plug it in and move a stick. Any other USB radio or joystick needs *Set up my radio* once. The little radio at the top shows your sticks moving; click it for setup. Switches can call the next roll, repeat one, or turn your head. If you already set up a radio in [rc-simulator-web](https://github.com/bmershon/rc-simulator-web), paste its report instead.
 
-**Your airplane:** pick one or set the roll rate yourself. *Copy a link to these settings* gives teammates the same airplane, rolls and scenery.
+**Your airplane:** pick one or set the roll rate yourself. *Copy a link to these settings* gives teammates the same airplane, rolls and scenery. The page's address always holds those settings too, so you can bookmark a setup or copy the address. Your seat, sound and side windows stay in your own browser.
 
 ## How it judges
 
@@ -60,8 +61,9 @@ Random rolls follow what an Unlimited Unknown allows on each line, including the
 
 ## What is real and what is not
 
-- Full stick gives exactly the roll rate you choose, at any speed. The Sukhoi (380°/s) and 330SC (420°/s) numbers are from a pilot; 450°/s for the XA42 is a published figure.
-- How fast the roll builds and stops (64 ms) is an assumption. Adjust it until it feels like your airplane.
+- Full stick gives exactly the roll rate you choose, at any speed. The Sukhoi (360°/s), 330SC (420°/s) and 330SX (450°/s) numbers are from a pilot; 420°/s for the 330LX and 450°/s for the XA42 are published figures. The Panzl S-330 (400°/s) is from [an owner](https://www.craiggifford.com/Panzl_page.htm). The Pitts S-1S (180°/s) is an estimate.
+- How fast the roll builds and stops (20 ms) is an assumption. Adjust it until it feels like your airplane.
+- Each airplane has its own shape and paint, inside and out, but they all roll by the same simple rule. Spans are published figures. The 330SC and Su-26 are measured from three-views and the 330SX and 330LX follow the factory's side views; the Panzl and XA42 are shaped by eye, with the Panzl's small panel and white tube frame drawn from a cockpit photo. The Su-26 is painted like [the one in the Smithsonian](https://airandspace.si.edu/collection-objects/sukhoi-su-26m/nasm_A20040001000), without its belly tank. Its round cowling is centered exactly on the roll axis, so its instrument panel is laid out after the museum's photo, and its seat is higher than in the others to see over it: about 2 ft 5 in above the axis at the starting settings.
 - The airplane stays on its line by itself. There is no elevator or rudder work.
 - A Spektrum NX7 reports its sticks about 31 times a second. With a normal stick movement that blurs a stop by about 1 to 2°. Letting the stick snap back by itself can blur it by 6°.
 
@@ -73,6 +75,7 @@ Random rolls follow what an Unlimited Unknown allows on each line, including the
 | `src/judge.js` | Finds the stops in a recording and marks them |
 | `src/symbol.js` | Aresti symbols |
 | `src/model.js` | The airplane from outside, for the judges' view |
+| `src/monoplanes.js` | Shape and paint of the Extras, Panzl, Su-26 and XA42 |
 | `src/pitts.js`, `src/decathlon.js` | The red Pitts S-1S and the Super Decathlon, inside and out |
 | `src/airframe.js` | Wings, bodies and struts those two share |
 | `src/replay.js` | Your last try, played back and explained |

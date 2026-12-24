@@ -1,15 +1,10 @@
 // The airplane from outside, for the judges' view. Metres: x right, y up, nose toward -z.
-// Yellow on top and dark stripes below, so a judge can tell which side is showing.
+// Striped underneath, so a judge can tell which side is showing.
 import * as THREE from 'three';
+import { body, DARK, plate, rod, STEEL, wheel, WHITE } from './airframe.js';
 import { decathlonModel } from './decathlon.js';
+import { monoplane } from './monoplanes.js';
 import { pittsModel } from './pitts.js';
-
-const TOP = '#f7cf0a', DARK = '#1d2226', WHITE = '#f4f4ee', RED = '#d8231c';
-// wings: [height, leading edge, root chord, tip chord, half span, sweep]. rings: [z, half width, half height, middle].
-// The monoplane is an Extra 330SC, measured from a three-view.
-const shape = { wings: [[-.246, -1.16, 1.807, .82, 3.75, .23]], spinner: -2.85, canopy: [.42, .6, .3, .27, .6],
-    rings: [[-2.3, .47, .24, -.02], [-2.1, .54, .34, -.05], [-1.3, .54, .43, -.11], [.07, .38, .43, -.02], [1.17, .3, .44, .12], [2.6, .12, .29, .13], [3.45, .04, .16, .1]],
-    tail: [[0, 2.65], [1.32, 2.77], [1.32, 3.43], [0, 3.56]], tailY: .27, fin: [[.4, 2.7], [1.32, 3.04], [1.32, 3.6], [-.05, 4]], wheel: [.79, -1.1, -1.15] };
 
 function mesh(points, color) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(points.flat(), 3)); g.computeVertexNormals();
@@ -17,44 +12,69 @@ function mesh(points, color) {
 }
 const quad = (a, b, c, d) => [a, b, c, a, c, d];
 
-/** A flat panel with four corners [x, z], different above and below. */
+/** A flat panel through these corners [x, z], different above and below. */
 function panel(corners, y, thick, above, below) {
-  const g = new THREE.Group(), up = corners.map(([x, z]) => [x, y + thick / 2, z]), down = corners.map(([x, z]) => [x, y - thick / 2, z]);
-  g.add(mesh(quad(...up), above), mesh(quad(...down), below));
-  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; g.add(mesh(quad(up[i], up[j], down[j], down[i]), above)); }
+  const g = new THREE.Group(), up = corners.map(([x, z]) => [x, y + thick / 2, z]), down = corners.map(([x, z]) => [x, y - thick / 2, z]), fan = p => p.slice(2).flatMap((c, i) => [p[0], p[i + 1], c]);
+  g.add(mesh(fan(up), above), mesh(fan(down), below));
+  corners.forEach((_, i) => { const j = (i + 1) % corners.length; g.add(mesh(quad(up[i], up[j], down[j], down[i]), above)); });
   return g;
-}
-function rod(a, b, r, color) {
-  const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, from.distanceTo(to), 6), new THREE.MeshLambertMaterial({ color }));
-  m.position.copy(from).add(to).multiplyScalar(.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.sub(from).normalize()); return m;
 }
 
 export function buildModel(plane) {
   if (plane === 'pitts') return pittsModel(); if (plane === 'decathlon') return decathlonModel();
-  const group = new THREE.Group(), ailerons = [];
-  // Body: ovals from the nose to the tail.
-  const tip = shape.spinner, rings = shape.rings;
-  const point = ([z, rx, ry, y], i) => { const a = i * Math.PI / 8; return [rx * Math.cos(a), y + ry * Math.sin(a), z]; }, skin = [], nose = [];
-  for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < 16; j++) skin.push(...quad(point(rings[i], j), point(rings[i], j + 1), point(rings[i + 1], j + 1), point(rings[i + 1], j)));
-  for (let j = 0; j < 16; j++) nose.push([0, 0, tip], point([rings[0][0], .2, .2, 0], j), point([rings[0][0], .2, .2, 0], j + 1)), skin.push([0, 0, rings[0][0]], point(rings[0], j), point(rings[0], j + 1));
-  group.add(mesh(skin, TOP), mesh(nose, RED));
-  const glass = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshLambertMaterial({ color: '#26323a' })); const [gy, gz, ...size] = shape.canopy;
-  glass.position.set(0, gy, gz); glass.scale.set(...size); group.add(glass);
-  for (const [y, le, root, tip, span, sweep] of shape.wings) for (const side of [-1, 1]) {
-    // Ailerons take the outer trailing edge.
-    const front = f => le + sweep * f, chord = f => root + (tip - root) * f, x = f => side * span * f;
-    const strip = (f0, f1, u0, u1, above, below) => panel([[x(f0), front(f0) + u0 * chord(f0)], [x(f1), front(f1) + u0 * chord(f1)], [x(f1), front(f1) + u1 * chord(f1)], [x(f0), front(f0) + u1 * chord(f0)]], y, .1, above, below);
-    [[0, .3], [.3, .5], [.5, .7], [.7, .88], [.88, 1]].forEach(([a, b], i) => group.add(strip(a, b, 0, a < .3 ? 1 : .74, i === 3 ? DARK : TOP, i % 2 ? WHITE : DARK)));
-    const hinge = new THREE.Group(), z = front(.3) + .75 * chord(.3), flap = strip(.3, .98, .75, 1, TOP, WHITE);
-    const axis = new THREE.Vector3(x(.98) - x(.3), 0, front(.98) + .75 * chord(.98) - z).normalize().multiplyScalar(side);
-    hinge.position.set(x(.3), y, z); flap.position.set(-x(.3), -y, -z); hinge.add(flap); group.add(hinge); ailerons.push({ hinge, axis, side });
+  const { rings: hull, spinner, wing: w, canopy, tail, tailY, fin, rudder, round, wheels, paint: c } = monoplane(plane), group = new THREE.Group(), ailerons = [], hub = hull[0][3];
+  const rings = round ? hull : [[hull[0][0] - .07, .2, .19, hub], ...hull], front = rings[0][0]; // a flat engine's cowling closes in round the spinner
+  body(group, rings, (g, row) => {
+    const band = (color, from, to) => { g.fillStyle = color; g.fillRect(from, 0, to - from, 1024); g.fillRect(512 - to, 0, to - from, 1024); };
+    band(c.main, 0, 256); if (c.belly) band(c.belly, 0, c.trim[0][1]); for (const t of c.trim ?? []) band(...t);
+    for (const shape of c.bolts?.slice(1) ?? []) for (const at of [x => x, x => 512 - x]) { g.fillStyle = c.bolts[0]; g.beginPath(); for (const [z, x] of shape) g.lineTo(at(x), row(z)); g.fill(); }
+    if (c.aft) { g.fillStyle = c.aft[1]; g.fillRect(0, 0, 512, row(c.aft[0])); }
+  });
+  const cone = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshPhongMaterial({ color: c.spinner, specular: '#4a463a' })); cone.position.set(0, hub, front); cone.scale.set(.2, .2, front - spinner); group.add(cone);
+  if (round) { // the open front of the cowling: a metal lip, and nine cylinders round the hub
+    for (let i = 0; i < 9; i++) { const a = i * 2 * Math.PI / 9 + Math.PI / 2, at = r => [r * Math.cos(a), hub + r * Math.sin(a), front - .02]; rod(group, at(.16), at(.36), .04, '#7d868a'); }
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(rings[0][1], .03, 10, 40), new THREE.MeshPhongMaterial({ color: c.lip })); lip.position.set(0, hub, front); group.add(lip);
+    for (const s of [-1, 1]) rod(group, [s * .2, -.42, -1.65], [s * .27, -.62, -1.4], .05, STEEL); // exhausts
   }
+  const [gy, gz, ...size] = canopy, glass = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshPhongMaterial({ color: '#26323a', specular: '#ffffff', shininess: 80 })); glass.position.set(0, gy, gz); glass.scale.set(...size); group.add(glass);
   for (const side of [-1, 1]) {
-    group.add(panel(shape.tail.map(([x, z]) => [side * x, z]), shape.tailY, .06, TOP, DARK));
-    group.add(rod([side * .3, -.45, -1.05], [side * .77, -1, -1.15], .05, TOP));
-    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .14, 14), new THREE.MeshLambertMaterial({ color: DARK })); wheel.rotation.z = Math.PI / 2; const [wx, wy, wz] = shape.wheel; wheel.position.set(side * wx, wy, wz); group.add(wheel);
+    // Ailerons take the outer trailing edge.
+    const skin = c.wing ?? c.main;
+    const front = f => w.le + w.sweep * f, chord = f => w.root + (w.tip - w.root) * f, x = f => side * w.half * f;
+    const strip = (f0, f1, u0, u1, above, below) => panel([[x(f0), front(f0) + u0 * chord(f0)], [x(f1), front(f1) + u0 * chord(f1)], [x(f1), front(f1) + u1 * chord(f1)], [x(f0), front(f0) + u1 * chord(f0)]], w.y, .1, above, below);
+    // Bars are all .14 of the wing wide, from the body out: black, white, black, white, black, white. The cut at .94 is for the tip on top.
+    const cuts = c.bars ? [0, .3, .44, .58, .72, .86, .94, 1] : [0, .3, .5, .7, .88, 1], last = cuts.length - 2, pale = i => i % 2 || i === 6;
+    cuts.slice(1).map((b, i) => [cuts[i], b]).forEach(([a, b], i) => {
+      const back = a < .3 ? 1 : c.bars ? .75 : .74, across = c.chord ?? [[0, 1, i === last && c.tip || i === 3 && c.stripe || skin]];
+      for (const [u0, u1, color] of across) if (u0 < back) group.add(strip(a, b, u0, Math.min(u1, back), color, pale(i) ? WHITE : c.under));
+    });
+    const hinge = new THREE.Group(), z = front(.3) + .75 * chord(.3), flap = new THREE.Group(), top = c.chord?.at(-1)[2] ?? skin;
+    if (c.bars) for (let i = 1; i <= last; i++) flap.add(strip(cuts[i], Math.min(.98, cuts[i + 1]), .75, 1, top, pale(i) ? WHITE : c.under)); else flap.add(strip(.3, .98, .75, 1, top, WHITE));
+    const axis = new THREE.Vector3(x(.98) - x(.3), 0, front(.98) + .75 * chord(.98) - z).normalize().multiplyScalar(side);
+    hinge.position.set(x(.3), w.y, z); flap.position.set(-x(.3), -w.y, -z); hinge.add(flap); group.add(hinge); ailerons.push({ hinge, axis, side });
+    for (let i = 1; i < (c.root?.length ?? 0); i++) { // the jagged root, just above the wing
+      const [[u0, s0], [u1, s1]] = [c.root[i - 1], c.root[i]], at = (u, s) => [side * s, w.y + .054, front(s / w.half) + u * chord(s / w.half)]; if (u1 > u0) group.add(mesh(quad(at(u0, .2), at(u0, s0), at(u1, s1), at(u1, .2)), c.tip));
+    }
+    if (c.tip) { const half = tail[1][0], x = half * .87, z = i => tail[i ? 3 : 0][1] + (tail[i ? 2 : 1][1] - tail[i ? 3 : 0][1]) * .87; group.add(mesh(quad([side * x, tailY + .034, z(0)], [side * half, tailY + .034, tail[1][1]], [side * half, tailY + .034, tail[2][1]], [side * x, tailY + .034, z(1)]), c.tip)); }
+    group.add(panel(tail.map(([x, z]) => [side * x, z]), tailY, .06, c.tailTop ?? c.main, c.tailUnder));
+    if (wheels) { // a sprung arch, and no fairings
+      const [wx, wy, wz] = wheels, arch = [[.22, -.45, -.89], [.6, -.72, -.94], [.88, -1.05, -1.01], [wx - .06, wy, wz]]; for (let i = 0; i < 3; i++) rod(group, arch[i].map((v, k) => k ? v : side * v), arch[i + 1].map((v, k) => k ? v : side * v), .035, c.gear);
+      const tire = new THREE.Mesh(new THREE.CylinderGeometry(.19, .19, .12, 18).rotateZ(Math.PI / 2), new THREE.MeshLambertMaterial({ color: DARK })); tire.position.set(side * wx, wy, wz); group.add(tire);
+    } else { rod(group, [side * .3, -.45, -1.05], [side * .77, -1, -1.15], .05, c.gear); wheel(group, side * .79, -1.08, -1.15, c.gear); }
   }
-  group.add(mesh(quad(...shape.fin.map(([y, z]) => [0, y, z])), DARK));
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.25, 32), new THREE.MeshBasicMaterial({ color: '#20262a', transparent: true, opacity: .18, side: THREE.DoubleSide, depthWrite: false })); disc.position.z = (rings[0][0] + tip) / 2; group.add(disc);
+  plate(group, fin, 0, c.fin);
+  for (const [y0, y1, color] of c.bands ?? []) { // straight across the fin, from edge to edge
+    const ends = y => { const zs = fin.flatMap(([z, h], i) => { const [z2, h2] = fin[(i + 1) % fin.length]; return h !== h2 && (y - h) * (y - h2) <= 0 ? [z + (z2 - z) * (y - h) / (h2 - h)] : []; }); return [Math.min(...zs), Math.max(...zs)]; };
+    const [a, b] = ends(y0), [d, e] = ends(y1); for (const s of [-.02, .02]) group.add(mesh(quad([s, y0, a], [s, y0, b], [s, y1, e], [s, y1, d]), color));
+  }
+  if (rudder) { // black and yellow checks behind the hinge
+    const edge = (y, i) => { const [a, b] = i ? [fin[2], fin[3]] : [[rudder, 0], [rudder, 1]]; return a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]); };
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 3; j++) for (const s of [-1, 1]) {
+      const y = k => -.03 + (fin[2][1] + .01) * k / 8, at = (k, m) => [s * .02, y(k), edge(y(k), 0) + (edge(y(k), 1) - edge(y(k), 0)) * m / 3];
+      group.add(mesh(quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)), (i + j) % 2 ? '#f5d21b' : DARK));
+    }
+  }
+  rod(group, [0, -.05, 3.3], [0, -.3, 3.85], .018, DARK);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.25, 32), new THREE.MeshBasicMaterial({ color: '#20262a', transparent: true, opacity: .18, side: THREE.DoubleSide, depthWrite: false })); disc.position.set(0, hub, front - .15); group.add(disc);
   return { group, ailerons };
 }

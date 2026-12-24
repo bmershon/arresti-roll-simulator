@@ -2,9 +2,12 @@
 // takes to build and to die away (the roll mode time constant).
 export const AIRPLANES = [
   { id: 'decathlon', name: 'Super Decathlon', rate: 90 },
-  { id: 'pitts', name: 'Pitts S-1S', rate: 240 },
-  { id: 'sukhoi', name: 'Sukhoi', rate: 380 },
+  { id: 'pitts', name: 'Pitts S-1S', rate: 180 },
+  { id: 'sukhoi', name: 'Sukhoi Su-26', rate: 360 },
+  { id: 'panzl', name: 'Panzl S-330', rate: 400 },
+  { id: '330lx', name: 'Extra 330LX', rate: 420 },
   { id: '330sc', name: 'Extra 330SC', rate: 420 },
+  { id: '330sx', name: 'Extra 330SX', rate: 450 },
   { id: 'xa42', name: 'XA42', rate: 450 },
   { id: 'own', name: 'My own number', rate: 400 },
 ];

@@ -13,7 +13,11 @@ const $ = id => document.getElementById(id), el = (tag, cls, text) => { const e 
 const text = (id, s) => { const e = $(id); if (e.textContent !== s) e.textContent = s; };
 
 let s = fromLink(location.hash, load());
-if (location.hash) { save(s); history.replaceState(null, '', location.pathname + location.search); }
+if (location.hash) save(s);
+/** The address always holds the settings, so a bookmark or a copied address brings them back. */
+const address = () => toLink(s, location.origin + location.pathname + location.search);
+const bake = () => { try { history.replaceState(null, '', address()); } catch { /* too many changes at once for this browser */ } };
+let baking = 0; bake();
 const world = new World($('view')), sound = new Sound();
 const input = new Input({ next: () => leave(next), again: () => leave(again), look: v => setLook(v) });
 world.set(s); sound.on = s.sound;
@@ -72,17 +76,23 @@ function setLook(v) { if (!call) return; look = v; syncLook(); }
  *  looking at a wingtip you get the nose, on the side it would be. */
 const SIDES = { forward: { left: 'left', right: 'right' }, left: { right: 'forward' }, right: { left: 'forward' } };
 let insets = [], judgeBox = null;
+/** Looking ahead on these lines the horizon runs out past the side windows, so they fade to let it through. */
+const SEE_THROUGH = ['level', 'down45'], FAINT = 0.2;
+/** H puts the side windows, the judges' view and the figure away, for a clear look ahead, and brings them back. */
+let bare = false;
+const hideViews = () => { bare = !bare; document.body.classList.toggle('bare', bare); $('views').setAttribute('aria-pressed', bare); layoutSides(); };
 function layoutSides() {
-  insets = []; $('judge').hidden = !(s.judge && flying);
+  const faint = look === 'forward' && SEE_THROUGH.includes(call?.line), opacity = faint ? FAINT : 1; document.body.classList.toggle('faint', faint);
+  insets = []; $('judge').hidden = !(s.judge && flying && !bare);
   const j = $('judge').getBoundingClientRect(); judgeBox = j.width > 60 && j.height > 60 ? { x: j.left + 2, y: j.top + 2, w: j.width - 4, h: j.height - 4 } : null;
   for (const side of ['left', 'right']) {
-    const box = $(`side-${side}`), to = s.sides && flying ? SIDES[look][side] : null; box.hidden = !to; if (!to) continue;
+    const box = $(`side-${side}`), to = s.sides && flying && !bare ? SIDES[look][side] : null; box.hidden = !to; if (!to) continue;
     box.firstElementChild.textContent = { left: 'Left wing', right: 'Right wing', forward: 'Ahead' }[to]; box.onclick = () => { setLook(to); box.blur(); };
-    const r = box.getBoundingClientRect(); if (r.width > 60 && r.height > 60) insets.push({ x: r.left + 2, y: r.top + 2, w: r.width - 4, h: r.height - 4, look: to });
+    const r = box.getBoundingClientRect(); if (r.width > 60 && r.height > 60) insets.push({ x: r.left + 2, y: r.top + 2, w: r.width - 4, h: r.height - 4, look: to, opacity });
   }
   for (const side of ['left', 'right']) {
-    const box = $(`over-${side}`); box.hidden = !(s.sides && flying);
-    const r = box.getBoundingClientRect(); if (r.width > 60 && r.height > 60) insets.push({ x: r.left + 2, y: r.top + 2, w: r.width - 4, h: r.height - 4, look: `over-${side}` });
+    const box = $(`over-${side}`); box.hidden = !(s.sides && flying && !bare);
+    const r = box.getBoundingClientRect(); if (r.width > 60 && r.height > 60) insets.push({ x: r.left + 2, y: r.top + 2, w: r.width - 4, h: r.height - 4, look: `over-${side}`, opacity });
   }
 }
 addEventListener('resize', layoutSides);
@@ -153,6 +163,8 @@ function miniRadio(shown) {
 
 /** Arrow keycaps light up while held, so it is plain that they fly the airplane. */
 const arrows = document.querySelectorAll('[data-key]'), touchOnly = matchMedia('(hover:none) and (pointer:coarse)');
+/** Without a keyboard, name the buttons instead of the keys. */
+const tap = t => touchOnly.matches ? t.replace(/Enter to (re)?fly( it)?/, 'Tap Refly').replace(/V to watch (it|again)[.,] /, '').replace(/Space for/, 'Tap New roll for') : t;
 function showKeys(shown) { for (const k of arrows) k.classList.toggle('down', shown ? shown.keys.includes(k.dataset.key) : input.keys.has(k.dataset.key)); }
 
 let lastFrame = 0, ail = 0;
@@ -175,7 +187,7 @@ function frame(ms) {
     if (doneAt === null) samples.push({ t: simT, a: plane.angle, p: plane.p, ail: plane.ail, went, speed, keys: [...input.keys] });
   }
   const cue = sunk ? 'Too low, restarting' : setup > 0 ? 'Get ready' : doneAt === null && samples.length < 0.7 / STEP && result?.state !== 'rolling' ? 'Go!' : doneAt !== null ? (demo ? 'Enter to fly it' : 'Enter to refly') : '';
-  text('cue', cue); $('cue').hidden = !cue; $('cue').classList.toggle('go', cue === 'Go!');
+  text('cue', tap(cue)); $('cue').hidden = !cue; $('cue').classList.toggle('go', cue === 'Go!');
   if (setup > 0) text('hint', '');
   if (doneAt === null && samples.length) {
     result = judge(samples, stops, { rate: s.rate, goal: s.goal, steady: s.steady });
@@ -189,13 +201,13 @@ function frame(ms) {
   } else if (sunk) {
     text('hint', ''); if (now - sunk > 1.3 && !leaving) leave(again, 350);
   } else if (film) {
-    doneAt = now; $('hint').hidden = false; text('hint', past ? `Replay. ${past.text}` : film.seen ? 'Space for the next figure' : 'Now watch what you did');
+    doneAt = now; $('hint').hidden = false; text('hint', past ? `Replay. ${past.text}` : film.seen ? tap('Space for the next figure') : 'Now watch what you did');
   } else if (doneAt !== null) {
     const hold = !s.auto || !$('settings').hidden || $('result').matches(':hover') || (demo && doneAt === null);
     if (hold) doneAt = Math.max(doneAt, now - 0.01);
     const left = 1 - (now - doneAt) / WAIT, centred = Math.abs(input.at(simT)) < 0.05; $('wait').style.transform = `scaleX(${hold ? 0 : Math.max(0, left)})`;
     $('hint').hidden = false;
-    text('hint', !s.auto ? `${demo ? '' : 'V to watch it. '}Space for the next figure` : hold ? 'Paused. Move the mouse off the result to go on' : left <= 0 && !centred ? 'Center the stick to go again' : `Reflying in ${Math.max(1, Math.ceil(left * WAIT))}. V to watch again, Space for the next figure`);
+    text('hint', tap(!s.auto ? `${demo ? '' : 'V to watch it. '}Space for the next figure` : hold ? 'Paused. Move the mouse off the result to go on' : left <= 0 && !centred ? 'Center the stick to go again' : `Reflying in ${Math.max(1, Math.ceil(left * WAIT))}. V to watch again, Space for the next figure`));
     if (left <= 0 && centred && !leaving) leave(again, 350); // round and round until Space calls a new one
   }
   const seen = past || { a: plane.angle, p: plane.p, ail: plane.ail, went };
@@ -225,11 +237,11 @@ function idle(dt, now) { went += LEVEL * dt; world.draw({ ...place('level', went
 
 function radioLine() {
   const r = $('radio'), pad = input.pad; r.classList.toggle('on', input.ready); $('setup').textContent = input.ready ? 'Radio setup' : 'Set up my radio';
-  text('radio', input.ready ? (input.own ? 'Your radio is ready.' : 'Your Spektrum radio is ready. Set it up to match your exact stick travel or to use its switches.') : pad ? 'Radio found. Set it up once and it is remembered.' : 'No radio seen yet. Plug it in by USB and move a stick, or just use the arrow keys.');
+  text('radio', input.ready ? (input.own ? 'Your radio is ready.' : 'Your Spektrum radio is ready. Set it up to match your exact stick travel or to use its switches.') : pad ? 'Radio found. Set it up once and it is remembered.' : `No radio seen yet. Plug it in by USB and move a stick, or just ${touchOnly.matches ? 'hold either side of the screen' : 'use the arrow keys'}.`);
 }
 
 // ---------- settings ----------
-const change = (k, v) => { s[k] = v; save(s); world.set(s); };
+const change = (k, v) => { s[k] = v; save(s); world.set(s); clearTimeout(baking); baking = setTimeout(bake, 250); }; // a dragged slider changes too often for the address
 const redo = () => { if (flying) { const ok = parse(s.one) || (call && fits(call) && (s.rules === 'figures' ? call.figure : !call.rolls.some(r => r.flick || r.same) && (s.rules === 'catalog' || legal(call.rolls, call.line)))); if (ok && !s.one) again(); else next(); } };
 function choices(name, list, key, multi, after) {
   const box = el('div', 'opts'); box.role = 'group'; box.setAttribute('aria-label', name);
@@ -281,10 +293,10 @@ function buildSettings() {
   one.oninput = () => { if (sayOne()) { change('one', one.value.trim()); redo(); } }; sayOne();
   const lead = p(''), sayLead = () => { const n = input.updates; lead.textContent = `The airplane rolls about ${Math.round(s.rate * s.lag)}° more after you centre the stick.${n && n < 60 ? ` Your radio reports ${n} times a second, which blurs a stop by about 1 to 2°, or up to ${Math.round(s.rate / n / 2)}° if the stick snaps to centre by itself.` : ''}`; }; sayLead();
   const link = el('button', '', 'Copy a link to these settings'), said = p('Send it to a teammate and they get the same airplane, rolls and scenery.');
-  link.onclick = async () => { const url = toLink(s, location.origin + location.pathname); try { await navigator.clipboard.writeText(url); said.textContent = 'Copied.'; } catch { said.textContent = url; } };
+  link.onclick = async () => { const url = address(); try { await navigator.clipboard.writeText(url); said.textContent = 'Copied.'; } catch { said.textContent = url; } };
   const setup = el('a', 'button', 'Radio setup'); setup.href = 'setup/';
   f.replaceChildren(
-    h('Airplane'), planePicker(() => { sayLead(); redo(); }), slide('Roll starts and stops in', 'lag', [0.03, 0.2, 0.002], v => `${Math.round(v * 1000)} ms`, () => { sayLead(); redo(); }), lead,
+    h('Airplane'), planePicker(() => { sayLead(); redo(); }), slide('Roll starts and stops in', 'lag', [0.01, 0.2, 0.002], v => `${Math.round(v * 1000)} ms`, () => { sayLead(); redo(); }), lead,
     h('Rolls on each line'), rollTable(), p('Tap a line or a kind of roll to turn all of it on or off. A dash means no such roll is allowed there.'),
     choices('Opposite rolls', [['none', 'No opposite rolls'], ['some', 'Some opposite'], ['all', 'Always opposite']], 'combos', false, redo),
     choices('Which rolls are allowed', [['figures', 'Real figures, from the team guide'], ['unlimited', 'Unlimited contest rules'], ['catalog', 'Anything in the catalog']], 'rules', false, () => { redo(); f.querySelector('.rolls').replaceWith(rollTable()); }), one, oneSay,
@@ -308,7 +320,7 @@ function fly() { flying = true; document.body.classList.remove('starting'); $('s
 $('go').onclick = fly; $('open').onclick = () => toggle(); $('close').onclick = () => toggle(false);
 for (const [id, f] of [['next', next], ['again', again], ['show', showMe]]) $(id).onclick = e => { leave(f); e.currentTarget.blur(); };
 $('rewatch').onclick = e => { watch(); e.currentTarget.blur(); };
-$('menu').onclick = menu;
+$('menu').onclick = menu; $('views').onclick = e => { hideViews(); e.currentTarget.blur(); };
 $('reset').onclick = e => { tally = []; showTally(); e.currentTarget.blur(); };
 for (const r of document.querySelectorAll('#look input')) r.onchange = () => { setLook(r.value); r.blur(); };
 addEventListener('hashchange', () => location.reload()); // a teammate's link opened over this page
@@ -318,7 +330,7 @@ addEventListener('keydown', e => {
   if (!flying && e.target.tagName === 'INPUT' && (e.code === 'Enter' || (e.code === 'Space' && e.target.checked))) { e.preventDefault(); fly(); return; } // an airplane was just picked
   if (/INPUT|SELECT|BUTTON|^A$/.test(e.target.tagName)) return;
   if (!flying) { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); fly(); } return; }
-  const act = { Space: () => leave(next), Enter: () => leave(again), KeyN: () => leave(next), KeyR: () => leave(again), KeyV: watch, KeyD: () => leave(showMe), KeyS: () => toggle(), KeyM: () => { change('sound', !s.sound); sound.set(s.sound); }, Digit1: () => setLook('left'), Digit2: () => setLook('forward'), Digit3: () => setLook('right') }[e.code];
+  const act = { Space: () => leave(next), Enter: () => leave(again), KeyN: () => leave(next), KeyR: () => leave(again), KeyV: watch, KeyH: hideViews, KeyD: () => leave(showMe), KeyS: () => toggle(), KeyM: () => { change('sound', !s.sound); sound.set(s.sound); }, Digit1: () => setLook('left'), Digit2: () => setLook('forward'), Digit3: () => setLook('right') }[e.code];
   if (act) { e.preventDefault(); act(); }
 });
 const view = $('view');

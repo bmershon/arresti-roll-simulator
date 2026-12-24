@@ -35,9 +35,8 @@ export function caption(parts, t, wrong = null, to = Infinity) {
 export function tape(host, samples, parts, { from, to }) {
   const at = t => (Math.max(0, Math.min(1, (t - from) / (to - from))) * 100).toFixed(2), short = parts.length > 4;
   let d = 'M0 20'; for (const x of samples) if (x.t >= from && x.t <= to) d += `L${at(x.t)} ${(20 - x.ail * 18).toFixed(1)}`;
-  host.innerHTML = `<b>Stick</b><div class="lane"><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 20H100" class="mid"/><path d="${d}L100 20Z" class="hand"/></svg>${parts.map(x => `<i class="perfect" style="left:${at(x.perfect)}%"></i>`).join('')}<i class="head"></i></div>
-    <b>Airplane</b><div class="lane">${parts.map(x => `<span class="${x.onGoal ? 'good' : 'off'}" style="left:${at(x.t0)}%;width:${(at(x.t1) - at(x.t0)).toFixed(2)}%"><em>${short ? `${x.error > 0 ? '+' : '−'}${Math.abs(x.error).toFixed(0)}°` : `${miss(x.error)}<u class="when">${timing(x)}</u>`}</em></span>`).join('')}<i class="head"></i></div>
-    <small>Up is right, down is left. White mark: the perfect time to let go.</small>`;
+  host.innerHTML = `<div class="lane" title="Your stick: up is right, down is left. White mark: the perfect time to let go"><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 20H100" class="mid"/><path d="${d}L100 20Z" class="hand"/></svg>${parts.map(x => `<i class="perfect" style="left:${at(x.perfect)}%"></i>`).join('')}<i class="head"></i></div>
+    <div class="lane">${parts.map(x => `<span class="${x.onGoal ? 'good' : 'off'}" title="The airplane: ${miss(x.error)}, let go ${timing(x)}" style="left:${at(x.t0)}%;width:${(at(x.t1) - at(x.t0)).toFixed(2)}%"><em>${short ? `${x.error > 0 ? '+' : '−'}${Math.abs(x.error).toFixed(0)}°` : miss(x.error)}</em></span>`).join('')}<i class="head"></i></div>`;
   const heads = host.querySelectorAll('.head');
   return t => { for (const h of heads) h.style.left = `${at(t)}%`; };
 }
