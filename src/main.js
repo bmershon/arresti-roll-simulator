@@ -163,8 +163,6 @@ function miniRadio(shown) {
 
 /** Arrow keycaps light up while held, so it is plain that they fly the airplane. */
 const arrows = document.querySelectorAll('[data-key]'), touchOnly = matchMedia('(hover:none) and (pointer:coarse)');
-/** Without a keyboard, name the buttons instead of the keys. */
-const tap = t => touchOnly.matches ? t.replace(/Enter to (re)?fly( it)?/, 'Tap Refly').replace(/V to watch (it|again)[.,] /, '').replace(/Space for/, 'Tap New roll for') : t;
 function showKeys(shown) { for (const k of arrows) k.classList.toggle('down', shown ? shown.keys.includes(k.dataset.key) : input.keys.has(k.dataset.key)); }
 
 let lastFrame = 0, ail = 0;
@@ -186,8 +184,9 @@ function frame(ms) {
     plane.step(ail, gust);
     if (doneAt === null) samples.push({ t: simT, a: plane.angle, p: plane.p, ail: plane.ail, went, speed, keys: [...input.keys] });
   }
-  const cue = sunk ? 'Too low, restarting' : setup > 0 ? 'Get ready' : doneAt === null && samples.length < 0.7 / STEP && result?.state !== 'rolling' ? 'Go!' : doneAt !== null ? (demo ? 'Enter to fly it' : 'Enter to refly') : '';
-  text('cue', tap(cue)); $('cue').hidden = !cue; $('cue').classList.toggle('go', cue === 'Go!');
+  const cue = sunk ? 'Too low, restarting' : setup > 0 ? 'Get ready' : doneAt === null && samples.length < 0.7 / STEP && result?.state !== 'rolling' ? 'Go!' : '';
+  const over = doneAt !== null && !sunk; $('after').hidden = !over; if (over) text('same', demo ? 'Fly this figure' : 'Refly this figure');
+  text('cue', cue); $('cue').hidden = !cue; $('cue').classList.toggle('go', cue === 'Go!');
   if (setup > 0) text('hint', '');
   if (doneAt === null && samples.length) {
     result = judge(samples, stops, { rate: s.rate, goal: s.goal, steady: s.steady });
@@ -201,13 +200,13 @@ function frame(ms) {
   } else if (sunk) {
     text('hint', ''); if (now - sunk > 1.3 && !leaving) leave(again, 350);
   } else if (film) {
-    doneAt = now; $('hint').hidden = false; text('hint', past ? `Replay. ${past.text}` : film.seen ? tap('Space for the next figure') : 'Now watch what you did');
+    doneAt = now; $('hint').hidden = false; text('hint', past ? `Replay. ${past.text}` : film.seen ? '' : 'Now watch what you did');
   } else if (doneAt !== null) {
     const hold = !s.auto || !$('settings').hidden || $('result').matches(':hover') || (demo && doneAt === null);
     if (hold) doneAt = Math.max(doneAt, now - 0.01);
     const left = 1 - (now - doneAt) / WAIT, centred = Math.abs(input.at(simT)) < 0.05; $('wait').style.transform = `scaleX(${hold ? 0 : Math.max(0, left)})`;
     $('hint').hidden = false;
-    text('hint', tap(!s.auto ? `${demo ? '' : 'V to watch it. '}Space for the next figure` : hold ? 'Paused. Move the mouse off the result to go on' : left <= 0 && !centred ? 'Center the stick to go again' : `Reflying in ${Math.max(1, Math.ceil(left * WAIT))}. V to watch again, Space for the next figure`));
+    text('hint', !s.auto ? (demo || touchOnly.matches ? '' : 'V to watch it') : hold ? 'Paused. Move the mouse off the result to go on' : left <= 0 && !centred ? 'Center the stick to go again' : `Reflying in ${Math.max(1, Math.ceil(left * WAIT))}`);
     if (left <= 0 && centred && !leaving) leave(again, 350); // round and round until Space calls a new one
   }
   const seen = past || { a: plane.angle, p: plane.p, ail: plane.ail, went };
@@ -318,7 +317,7 @@ function menu() {
 }
 function fly() { flying = true; document.body.classList.remove('starting'); $('start').hidden = true; sound.start(); document.activeElement.blur(); next(); }
 $('go').onclick = fly; $('open').onclick = () => toggle(); $('close').onclick = () => toggle(false);
-for (const [id, f] of [['next', next], ['again', again], ['show', showMe]]) $(id).onclick = e => { leave(f); e.currentTarget.blur(); };
+for (const [id, f] of [['next', next], ['again', again], ['after-new', next], ['after-same', again], ['show', showMe]]) $(id).onclick = e => { leave(f); e.currentTarget.blur(); };
 $('rewatch').onclick = e => { watch(); e.currentTarget.blur(); };
 $('menu').onclick = menu; $('views').onclick = e => { hideViews(); e.currentTarget.blur(); };
 $('reset').onclick = e => { tally = []; showTally(); e.currentTarget.blur(); };

@@ -27,6 +27,7 @@
 <ol id="dots" aria-label="Stops"></ol>
 
 <p id="cue" role="status" hidden></p>
+<div id="after" hidden><button id="after-same"><kbd>Enter</kbd> <span id="same">Refly this figure</span></button><button id="after-new"><kbd>Space</kbd> New figure</button></div>
 
 <section id="score" aria-label="Score">
   <h2>Score</h2>
@@ -44,7 +45,7 @@
   <button id="menu">Menu <kbd>Esc</kbd></button>
   <button id="show">Show me <kbd>D</kbd></button>
   <button id="again">Refly <kbd>Enter</kbd></button>
-  <button id="next">New roll <kbd>Space</kbd></button>
+  <button id="next">New figure <kbd>Space</kbd></button>
   <fieldset id="look"><legend>Look</legend>
     <label><input type="radio" name="look" value="left">Left <kbd>1</kbd></label><label><input type="radio" name="look" value="forward">Ahead <kbd>2</kbd></label><label><input type="radio" name="look" value="right">Right <kbd>3</kbd></label></fieldset>
   <button id="views" aria-pressed="false" title="Hide or show the other views">Views <kbd>H</kbd></button>
@@ -81,7 +82,7 @@
   <ul class="keys">
     <li>On a radio, move the right stick sideways to roll. On a touch screen, hold either side.</li>
     <li>Roll whichever way you like first. An opposite roll goes back the other way.</li>
-    <li>You get 1.5 seconds to read each roll, then go. Afterwards your try replays over and over. <span class="typed">Press <kbd>Enter</kbd> to refly it, or <kbd>Space</kbd> for the next figure. <kbd>Esc</kbd> brings you back here.</span><span class="tapped">Tap <strong>Refly</strong>, or <strong>New roll</strong> for the next figure. <strong>Menu</strong> brings you back here.</span></li>
+    <li>You get 1.5 seconds to read each roll, then go. Afterwards your try replays over and over. <span class="typed">Press <kbd>Enter</kbd> to refly the same figure, or <kbd>Space</kbd> for a new one. <kbd>Esc</kbd> brings you back here.</span><span class="tapped">Tap <strong>Refly</strong> for the same figure, or <strong>New figure</strong> for a new one. <strong>Menu</strong> brings you back here.</span></li>
     <li>Going down starts at 2,500 ft. Finish before the bottom of the box, 656 ft up.</li>
     <li>Sit still between points and after the last one: any bobble or drift counts.</li>
   </ul>

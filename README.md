@@ -19,8 +19,8 @@ Then open http://localhost:8090/ in Chrome. There is nothing to install or build
 | | |
 |---|---|
 | Roll | Right stick sideways, left and right arrow keys, or hold either side of a touch screen |
-| New roll | Space |
-| Refly this roll | Enter or R |
+| New figure | Space |
+| Refly the same figure | Enter or R |
 | Start the replay over | V |
 | Show me (a perfect one) | D |
 | Look left, ahead, right | 1, 2, 3 |
@@ -61,9 +61,9 @@ Random rolls follow what an Unlimited Unknown allows on each line, including the
 
 ## What is real and what is not
 
-- Full stick gives exactly the roll rate you choose, at any speed. The Sukhoi (360°/s), 330SC (420°/s) and 330SX (450°/s) numbers are from a pilot; 420°/s for the 330LX and 450°/s for the XA42 are published figures. The Panzl S-330 (400°/s) is from [an owner](https://www.craiggifford.com/Panzl_page.htm). The Pitts S-1S (180°/s) is an estimate.
+- Full stick gives exactly the roll rate you choose, at any speed. The Sukhoi (360°/s), 330SC (420°/s), 330SX (450°/s) and Edge 540 (400°/s, published as 420) numbers are from a pilot; 420°/s for the 330LX and 450°/s for the XA42 are published figures. The Panzl S-330 (400°/s) is from [an owner](https://www.craiggifford.com/Panzl_page.htm). The Pitts S-1S (180°/s) is an estimate.
 - How fast the roll builds and stops (20 ms) is an assumption. Adjust it until it feels like your airplane.
-- Each airplane has its own shape and paint, inside and out, but they all roll by the same simple rule. Spans are published figures. The 330SC and Su-26 are measured from three-views and the 330SX and 330LX follow the factory's side views; the Panzl and XA42 are shaped by eye, with the Panzl's small panel and white tube frame drawn from a cockpit photo. The Su-26 is painted like [the one in the Smithsonian](https://airandspace.si.edu/collection-objects/sukhoi-su-26m/nasm_A20040001000), without its belly tank. Its round cowling is centered exactly on the roll axis, so its instrument panel is laid out after the museum's photo, and its seat is higher than in the others to see over it: about 2 ft 5 in above the axis at the starting settings.
+- Each airplane has its own shape and paint, inside and out, but they all roll by the same simple rule. Spans are published figures. The 330SC and Su-26 are measured from three-views and the Edge 540's wing is from a top view, the 330SX and 330LX follow the factory's side views; the Panzl and XA42 are shaped by eye, with the Panzl's small panel and white tube frame drawn from a cockpit photo, as is the Edge 540's panel. You sit lower in the Edge, just above its flat cowling, and it is painted after Sammy Mason's N540SA. The Su-26 is painted like [the one in the Smithsonian](https://airandspace.si.edu/collection-objects/sukhoi-su-26m/nasm_A20040001000), without its belly tank. Its round cowling is centered exactly on the roll axis, so its instrument panel is laid out after the museum's photo, and its seat is higher than in the others to see over it: about 2 ft 5 in above the axis at the starting settings.
 - The airplane stays on its line by itself. There is no elevator or rudder work.
 - A Spektrum NX7 reports its sticks about 31 times a second. With a normal stick movement that blurs a stop by about 1 to 2°. Letting the stick snap back by itself can blur it by 6°.
 
@@ -75,7 +75,7 @@ Random rolls follow what an Unlimited Unknown allows on each line, including the
 | `src/judge.js` | Finds the stops in a recording and marks them |
 | `src/symbol.js` | Aresti symbols |
 | `src/model.js` | The airplane from outside, for the judges' view |
-| `src/monoplanes.js` | Shape and paint of the Extras, Panzl, Su-26 and XA42 |
+| `src/monoplanes.js` | Shape and paint of the Extras, Panzl, Edge 540, Su-26 and XA42 |
 | `src/pitts.js`, `src/decathlon.js` | The red Pitts S-1S and the Super Decathlon, inside and out |
 | `src/airframe.js` | Wings, bodies and struts those two share |
 | `src/replay.js` | Your last try, played back and explained |

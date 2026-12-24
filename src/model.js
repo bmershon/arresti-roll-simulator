@@ -20,6 +20,13 @@ function panel(corners, y, thick, above, below) {
   return g;
 }
 
+/** Every other square of a grid on a wing, as triangles. on(metres out, part of the chord) gives a point. */
+export function checks(on, [s0, s1], [u0, u1], cols, rows) {
+  const p = [], s = i => s0 + (s1 - s0) * i / cols, u = k => u0 + (u1 - u0) * k / rows;
+  for (let i = 0; i < cols; i++) for (let k = i % 2; k < rows; k += 2) p.push(...quad(on(s(i), u(k)), on(s(i + 1), u(k)), on(s(i + 1), u(k + 1)), on(s(i), u(k + 1))));
+  return p;
+}
+
 export function buildModel(plane) {
   if (plane === 'pitts') return pittsModel(); if (plane === 'decathlon') return decathlonModel();
   const { rings: hull, spinner, wing: w, canopy, tail, tailY, fin, rudder, round, wheels, paint: c } = monoplane(plane), group = new THREE.Group(), ailerons = [], hub = hull[0][3];
@@ -27,6 +34,8 @@ export function buildModel(plane) {
   body(group, rings, (g, row) => {
     const band = (color, from, to) => { g.fillStyle = color; g.fillRect(from, 0, to - from, 1024); g.fillRect(512 - to, 0, to - from, 1024); };
     band(c.main, 0, 256); if (c.belly) band(c.belly, 0, c.trim[0][1]); for (const t of c.trim ?? []) band(...t);
+    if (c.checks) { const [[z0, z1], [x0, x1], light, dark] = c.checks, n = 7, m = 6; for (let i = 0; i < n; i++) for (let k = 0; k < m; k++) for (const at of [x => x, x => 512 - x]) {
+      const a = at(x0 + (x1 - x0) * k / m), b = at(x0 + (x1 - x0) * (k + 1) / m), top = row(z0 + (z1 - z0) * (i + 1) / n); g.fillStyle = (i + k) % 2 ? dark : light; g.fillRect(Math.min(a, b), top, Math.abs(b - a), row(z0 + (z1 - z0) * i / n) - top); } }
     for (const shape of c.bolts?.slice(1) ?? []) for (const at of [x => x, x => 512 - x]) { g.fillStyle = c.bolts[0]; g.beginPath(); for (const [z, x] of shape) g.lineTo(at(x), row(z)); g.fill(); }
     if (c.aft) { g.fillStyle = c.aft[1]; g.fillRect(0, 0, 512, row(c.aft[0])); }
   });
@@ -43,7 +52,7 @@ export function buildModel(plane) {
     const front = f => w.le + w.sweep * f, chord = f => w.root + (w.tip - w.root) * f, x = f => side * w.half * f;
     const strip = (f0, f1, u0, u1, above, below) => panel([[x(f0), front(f0) + u0 * chord(f0)], [x(f1), front(f1) + u0 * chord(f1)], [x(f1), front(f1) + u1 * chord(f1)], [x(f0), front(f0) + u1 * chord(f0)]], w.y, .1, above, below);
     // Bars are all .14 of the wing wide, from the body out: black, white, black, white, black, white. The cut at .94 is for the tip on top.
-    const cuts = c.bars ? [0, .3, .44, .58, .72, .86, .94, 1] : [0, .3, .5, .7, .88, 1], last = cuts.length - 2, pale = i => i % 2 || i === 6;
+    const own = Array.isArray(c.bars), cuts = own ? c.bars : c.bars ? [0, .3, .44, .58, .72, .86, .94, 1] : [0, .3, .5, .7, .88, 1], last = cuts.length - 2, pale = i => own ? i % 2 === 0 : i % 2 || i === 6;
     cuts.slice(1).map((b, i) => [cuts[i], b]).forEach(([a, b], i) => {
       const back = a < .3 ? 1 : c.bars ? .75 : .74, across = c.chord ?? [[0, 1, i === last && c.tip || i === 3 && c.stripe || skin]];
       for (const [u0, u1, color] of across) if (u0 < back) group.add(strip(a, b, u0, Math.min(u1, back), color, pale(i) ? WHITE : c.under));
@@ -53,7 +62,19 @@ export function buildModel(plane) {
     const axis = new THREE.Vector3(x(.98) - x(.3), 0, front(.98) + .75 * chord(.98) - z).normalize().multiplyScalar(side);
     hinge.position.set(x(.3), w.y, z); flap.position.set(-x(.3), -w.y, -z); hinge.add(flap); group.add(hinge); ailerons.push({ hinge, axis, side });
     for (let i = 1; i < (c.root?.length ?? 0); i++) { // the jagged root, just above the wing
-      const [[u0, s0], [u1, s1]] = [c.root[i - 1], c.root[i]], at = (u, s) => [side * s, w.y + .054, front(s / w.half) + u * chord(s / w.half)]; if (u1 > u0) group.add(mesh(quad(at(u0, .2), at(u0, s0), at(u1, s1), at(u1, .2)), c.tip));
+      const [[u0, s0], [u1, s1]] = [c.root[i - 1], c.root[i]], at = (u, s) => [side * s, w.y + .054, front(s / w.half) + u * chord(s / w.half)]; if (u1 > u0) group.add(mesh(quad(at(u0, .2), at(u0, s0), at(u1, s1), at(u1, .2)), c.rootColor ?? c.tip));
+      if (u1 > u0 && c.rootColor) group.add(mesh(quad(at(u0, s0), at(u0, s0 + .035), at(u1, s1 + .035), at(u1, s1)), DARK));
+    }
+    if (c.topChecks) { // see-through gray over the white, in one mesh, then the tail to match
+      const [u0, u1, rows, cols, color] = c.topChecks, gray = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: .4, depthWrite: false }), on = (s, u) => [side * s, w.y + .053, front(s / w.half) + u * chord(s / w.half)];
+      group.add(new THREE.Mesh(mesh(checks(on, [.97, w.half - .04], [u0, u1], cols, rows), DARK).geometry, gray));
+      const [[, z0], [half, z1], [, z2], [, z3]] = tail, at = (s, u) => { const f = s / half, le = z0 + (z1 - z0) * f, te = z3 + (z2 - z3) * f; return [side * s, tailY + .034, le + u * (te - le)]; }, up = ([x, y, z]) => [x, y + .003, z];
+      for (const [a, b, m] of [[.55, .58, DARK], [.58, 1, WHITE]]) group.add(mesh(quad(at(.08, a), at(half, a), at(half, b), at(.08, b)), m));
+      group.add(new THREE.Mesh(mesh(checks((s, u) => up(at(s, u)), [.1, half - .02], [.62, .96], 10, 3), DARK).geometry, gray));
+    }
+    if (c.lead) { // a colored leading edge and a thin line, just under the wing and the tail, and one bar on the tail
+      const [color, u1, u2, line] = c.lead, wing = (a, b, m) => group.add(mesh(quad(...[[.06, a], [1, a], [1, b], [.06, b]].map(([f, u]) => [x(f), w.y - .054, front(f) + u * chord(f)])), m)); wing(0, u1, color); wing(u1, u2, line);
+      const [[, z0], [half, z1], [, z2], [, z3]] = tail, stab = (f0, f1, a, b, m) => group.add(mesh(quad(...[[f0, a], [f1, a], [f1, b], [f0, b]].map(([f, u]) => { const le = z0 + (z1 - z0) * f, te = z3 + (z2 - z3) * f; return [side * half * f, tailY - .034, le + u * (te - le)]; })), m)); stab(0, 1, 0, .42, color); stab(0, 1, .42, .46, line); stab(.42, .74, .46, 1, c.under);
     }
     if (c.tip) { const half = tail[1][0], x = half * .87, z = i => tail[i ? 3 : 0][1] + (tail[i ? 2 : 1][1] - tail[i ? 3 : 0][1]) * .87; group.add(mesh(quad([side * x, tailY + .034, z(0)], [side * half, tailY + .034, tail[1][1]], [side * half, tailY + .034, tail[2][1]], [side * x, tailY + .034, z(1)]), c.tip)); }
     group.add(panel(tail.map(([x, z]) => [side * x, z]), tailY, .06, c.tailTop ?? c.main, c.tailUnder));

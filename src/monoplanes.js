@@ -5,8 +5,8 @@
 //   tail and fin: outlines, [x, z] and [z, y].  nose: the cowling from the seat, [z behind the eye, top, half width].
 //   paint: main color, belly, trim lines along the body as [color, from, to] (0 is the bottom, 128 the side, 256 the
 //   top), and either a stripe across each wing or bands along it, front to back, as [from, to, color].
-//   Also: wing, if not the main color; tip, a dark wingtip; root, a jagged dark wing root as [part of the chord, metres
-//   out]; bars, three black and three white under each wing, equally wide, ailerons too; bolts, shapes on the body as [z, 0 to 256]; bands on the fin as [from, to, color]; and lines down the cowling
+//   Also: checks on the body, as [z range, 0 to 256 range, light, dark]; wing, if not the main color; tip, a dark wingtip; root, a jagged dark wing root as [part of the chord, metres
+//   out]; bars, three black and three white under each wing, equally wide, ailerons too, or your own list of cuts, from white to white; topChecks, checks on top of the wing as [chord from, to, rows, columns, color], on the tail too; rootColor, for a root that is not the tip's color, with a dark edge; lead, a colored leading edge under the wing and tail as [color, back to, dark line to, line color]; bolts, shapes on the body as [z, 0 to 256]; bands on the fin as [from, to, color]; and lines down the cowling
 //   from the seat, [from, to] at its front and at the back, where 16 is the top and 0 the side.
 const EXTRA_NOSE = [[-2.74, .4, .38], [-2.72, .485, .49], [-2.66, .555, .555], [-2.5, .6, .592], [-2.2, .628, .612], [-1.8, .65, .612], [-1.4, .668, .598], [-1.05, .682, .562], [-.62, .69, .565]];
 const extraTail = (z, half = 1.32) => [[0, z], [half, z + .12], [half, z + .78], [0, z + .91]];
@@ -46,6 +46,17 @@ export const MONOPLANES = {
     rings: hull([[-2.22, .4, .22, -.28], [-2, .49, .31, -.42], [-1.3, .48, .38, -.5], [-.2, .39, .42, -.46], [1, .31, .56, -.36], [2.5, .12, .42, -.17], [3.3, .04, .3, -.06]]),
     canopy: [.36, .52, .28, .33, .72], tail: [[0, 2.55], [1.2, 2.8], [1.24, 3.3], [0, 3.42]], tailY: .25, fin: [[2.45, .4], [2.98, 1.26], [3.55, 1.3], [3.92, -.05], [3.3, -.06]], rudder: 3.35,
     paint: { main: '#d3231f', belly: WHITE, trim: [[BLACK, 112, 122], [WHITE, 122, 128], [BLACK, 128, 134], ['#f5c21b', 134, 138]], chord: [[0, .3, '#d3231f'], [.3, .34, '#f5c21b'], [.34, .5, WHITE], [.5, 1, '#1b2136']], under: '#d3231f', spinner: '#dfe3e5', fin: '#d3231f', tailUnder: WHITE, gear: WHITE, seam: '#64100e' },
+  },
+  // The Zivko Edge 540: short, slim, with a nearly straight leading edge and the seat well forward over the wing.
+  // 7.42 by 6.27 m; the wing and tail are from a top view, the paint is Sammy Mason's N540SA, from photos of its side, top and underside.
+  edge: {
+    wing: { half: 3.71, le: -1.12, root: 1.64, tip: .84, sweep: .07, y: -.12 }, eye: .4, spinner: -2.72, nose: EXTRA_NOSE.map(([z, top, half]) => [z * .95, .69 - (.69 - top) * .6, half * .93]),
+    rings: hull([[-2.18, .41, .2, -.24], [-2, .49, .27, -.4], [-1.2, .49, .34, -.5], [-.35, .41, .41, -.46], [.7, .31, .55, -.35], [2.3, .12, .42, -.16], [3, .04, .3, -.08]]),
+    canopy: [.3, .15, .29, .36, .6], tail: [[0, 2.28], [1.17, 2.42], [1.17, 3], [0, 3.1]], tailY: .25, fin: [[2.25, .4], [2.86, 1.27], [3.26, 1.27], [3.55, -.05], [3, -.08]],
+    paint: {
+      main: '#c9161d', belly: '#14171c', trim: [[WHITE, 80, 86], ['#a9b1b6', 86, 114], [WHITE, 114, 119]], checks: [[-2.3, -1], [0, 114], '#c3c9cc', '#4d545a'], bolts: ['#14171c', [[-1.85, 0], [-1.55, 50], [-1.2, 82], [-1, 82], [-1, 0]]],
+      chord: [[0, .3, '#c9161d'], [.3, .32, '#14171c'], [.32, 1, WHITE]], topChecks: [.35, .67, 4, 24, '#59636b'], root: [[.3, .95], [1, .5]], rootColor: '#c9161d', under: '#2a2f3c', bars: [0, .3, .42, .54, .67, .78, .91, 1], lead: ['#c9161d', .27, .29, '#14171c'], spinner: '#c9161d', fin: '#c9161d', bands: [[-.06, .13, '#a9b1b6'], [.13, .16, WHITE]], tailUnder: WHITE, gear: '#a9b1b6', seam: '#64100e',
+    },
   },
   // The Su-26M in the National Air and Space Museum, without its belly tank. Measured from a three-view, 7.8 by 6.83 m:
   // a nine-cylinder radial in a round cowling, a body tapering behind a small canopy, and bare wheels on a titanium arch.
