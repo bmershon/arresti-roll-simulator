@@ -3,7 +3,7 @@
 // ground slides past, repeating every 16 miles, so long flights stay precise.
 import * as THREE from 'three';
 import { rod as tube } from './airframe.js';
-import { buildModel, checks } from './model.js';
+import { buildModel, checks, flash, sideColor } from './model.js';
 import { monoplane, MONOPLANES } from './monoplanes.js';
 import { decathlonFrame, decathlonWings, GOLD } from './decathlon.js';
 import { pittsWings, RED } from './pitts.js';
@@ -129,7 +129,7 @@ function shaded(mesh, shade) {
 function buildCockpit(kind) {
   const pitts = kind === 'pitts', cabin = kind === 'decathlon';
   const mono = monoplane(kind), W = mono.wing, H = W.half, K = H / 3.75, [S0, S1] = mono.paint.tip ? [H - .22, H] : [2.75 * K, 3.3 * K]; // the stripe or dark tip; K: places are for a 7.5 m span
-  const bones = kind === 'panzl', edgy = kind === 'edge'; // a bare tube frame round a small panel; the Edge 540's wide one
+  const bones = kind === 'panzl', edgy = kind === 'edge' || kind === 'coats'; // a bare tube frame round a small panel; the Edge 540's wide one
   const radial = !!mono.round && !pitts && !cabin; // a round cowling, centered on the roll axis
   const group = new THREE.Group(), main = pitts ? RED : cabin ? GOLD : mono.paint.main, { stripe, chord, tip, root, lines } = mono.paint, skinColor = mono.paint.wing ?? main, ailerons = [];
   const thick = (u, t) => 5 * t * (.2969 * Math.sqrt(u) - .126 * u - .3516 * u * u + .2843 * u ** 3 - .1036 * u ** 4);
@@ -149,6 +149,9 @@ function buildCockpit(kind) {
       const us = Array.from({ length: n + 1 }, (_, k) => u0 + (u1 - u0) * (k / n) ** (u0 ? 1 : 1.7)); strip(us.map(u => on(.5, u)), us.map(u => on(s0 + (s1 - s0) * (u - u0) / (u1 - u0), u)), mono.paint.rootColor ?? tip, group);
       if (mono.paint.rootColor) { const line = d => us.map(u => on(s0 + (s1 - s0) * (u - u0) / (u1 - u0) + d, u)); strip(line(0), line(.03), '#14171c', group); }
     }
+    for (const [color, ...shape] of mono.paint.wingFlashes ?? []) {
+      const on = (s, u) => { const w = wing(s); return [side * s, w.y + thick(u, w.t) * w.c + .005, w.le + u * w.c]; }, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(flash(on, shape).flat(), 3)); group.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: sideColor(color, side), side: THREE.DoubleSide })));
+    }
     if (mono.paint.topChecks) { // see-through gray, so the wing's own shading shows
       const [u0, u1, rows, cols, color] = mono.paint.topChecks, on = (s, u) => { const w = wing(s); return [side * s, w.y + thick(u, w.t) * w.c + .005, w.le + u * w.c]; }, g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(checks(on, [.97, H - .04], [u0, u1], cols, rows).flat(), 3)); group.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: .4, depthWrite: false })));
@@ -157,6 +160,10 @@ function buildCockpit(kind) {
     // The hinge line runs slightly forward toward the tip; turning about it keeps the aileron on the wing.
     const p = wing(1), q = wing(H - .03), axis = new THREE.Vector3(side * (H - 1.03), q.y - p.y, (q.le + .72 * q.c) - (p.le + .72 * p.c)).normalize().multiplyScalar(side);
     for (const [a, b, color] of chord ? [[1, H - .03, chord.at(-1)[2]]] : tip ? [[1, H - .03, skinColor]] : [[1, S0, skinColor], [S0, S1, stripe], [S1, H - .03, skinColor]]) { const m = part([a, b], .725, 1, color); m.position.set(0, -y, -z); hinge.add(m); }
+    if (mono.paint.tips) for (const [to, u0, u1, out] of [[group, 0, .72, H], [hinge, .73, .99, H - .03]]) {
+      const on = (s, u) => { const w = wing(s); return [side * s, w.y + thick(u, w.t) * w.c + .005, w.le + u * w.c]; }, g = new THREE.BufferGeometry(), [color, s0] = mono.paint.tips; g.setAttribute('position', new THREE.Float32BufferAttribute(flash(on, [[s0, u0], [out, u0], [out, u1], [s0, u1]]).flat(), 3));
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: sideColor(color, side), side: THREE.DoubleSide })); if (to === hinge) m.position.set(0, -y, -z); to.add(m);
+    }
     group.add(hinge); ailerons.push({ hinge, axis, side });
   }
   for (const side of [-1, 1]) {
@@ -168,14 +175,14 @@ function buildCockpit(kind) {
   // A monoplane from the seat: no canopy frame in front, a wide cowling falling away behind the
   // dark hood of the instrument panel. Shaped by eye from cockpit photos.
   // Each ring is a rounded box, squarer toward the front, where the cowling has shoulders over the cylinders.
-  const LOW = radial ? 0 : .05, ring = ([z, top, half], e = radial ? 1 : edgy ? .5 : .82 - .11 * Math.min(1, (-.62 - z) / 1.6)) => Array.from({ length: 33 }, (_, i) => { const a = Math.PI * i / 32, c = Math.cos(a); return [half * Math.sign(c) * Math.abs(c) ** e, LOW + (top - LOW) * Math.sin(a) ** e]; });
+  const LOW = radial ? 0 : .05, ring = ([z, top, half], e = radial ? 1 : kind === 'edge' ? .5 : edgy ? .5 + .32 * Math.min(1, (-.62 - z) / .7) : .82 - .11 * Math.min(1, (-.62 - z) / 1.6)) => Array.from({ length: 33 }, (_, i) => { const a = Math.PI * i / 32, c = Math.cos(a); return [half * Math.sign(c) * Math.abs(c) ** e, LOW + (top - LOW) * Math.sin(a) ** e]; });
   const nose = cabin ? [[-2.38, .34, .3], [-2.36, .42, .4], [-2.28, .47, .44], [-2.1, .5, .455], [-1.75, .52, .455], [-1.4, .53, .45], [-1.15, .535, .445], [-.9, .54, .43], [-.76, .54, .4]] : pitts ? [[-2.28, .34, .3], [-2.26, .42, .4], [-2.2, .47, .45], [-2.05, .5, .475], [-1.7, .53, .475], [-1.35, .56, .462], [-1.1, .58, .45], [-.85, .597, .438], [-.62, .605, .43]] : mono.nose;
   const deck = radial ? nose.slice(0, 8) : nose, flat = deck.map(([z]) => ([x, y]) => [x, y, z]);
   const soft = THREE.MathUtils.smoothstep; // a little shade down the sides, round the front edge and under the hood
   front.add(shaded(skin(deck.map(r => ring(r)), flat, main, true, false), (x, y, z) => (.64 + .36 * soft(y, .22, .62)) * (.8 + .2 * soft(z, nose[0][0], nose[0][0] + .32)) * (1 - .22 * soft(z, -1.1, -.62))));
   // The Sukhoi's panel: flat on top, with its corners cut off at 45 degrees. The same count of points as a ring.
   const flatTop = (half, top, cut) => { const right = [...Array.from({ length: 6 }, (_, i) => [half, LOW + (top - cut - LOW) * i / 6]), ...Array.from({ length: 6 }, (_, i) => [half - cut * i / 6, top - cut + cut * i / 6]), ...Array.from({ length: 4 }, (_, i) => [(half - cut) * (1 - i / 4), top])]; return [...right, [0, top], ...right.toReversed().map(([x, y]) => [-x, y])]; };
-  const rim = cabin ? [-.62, .56, .43] : nose[8], wide = rim[2] / .565, edge = radial ? flatTop(.48, rim[1], .27) : ring(rim, cabin ? .3 : undefined), black = color => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
+  const rim = cabin ? [-.62, .56, .43] : nose[8], wide = rim[2] / .565, edge = radial ? flatTop(.48, rim[1], .27) : ring(rim, cabin ? .3 : edgy ? .5 : undefined), black = color => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
   // The hood: a dark lip that follows the cowling, then the cockpit sides running back past you.
   const lip = (grow, z) => edge.map(([x, y]) => new THREE.Vector3(x * grow, LOW + (y - LOW) * grow, z));
   strip(lip(1.006, -.68), lip(1.01, -.59), '#101314'); strip(lip(1.01, -.59), lip(radial ? .975 : .955, -.575), edgy ? '#3d4144' : '#23292d'); if (!radial) strip(lip(.955, -.575), lip(.94, -.73), '#08090a');
@@ -313,7 +320,7 @@ export class World {
     if (this.cockpit.radial) { this.eye = Math.max(.56, .725 + this.eye - EYE + 2.8 * (Math.tan(s.nose * DEG) - Math.tan(7 * DEG))); this.cockpit.front.position.y = 0; }
     else this.cockpit.front.position.y = SEAT - this.cockpit.edge[0] * Math.tan(s.nose * DEG) - this.cockpit.edge[1];
     // In the Edge 540 you sit low, just above its flat cowling, and never so low that it hides the horizon.
-    if (kind === 'edge') this.eye = Math.max(this.eye - .09, this.cockpit.front.position.y + .75);
+    if (kind === 'edge' || kind === 'coats') this.eye = Math.max(this.eye - .09, this.cockpit.front.position.y + .75);
   }
 
   /** pitch and roll in degrees; look: 'left' | 'forward' | 'right'; along and alt in metres.

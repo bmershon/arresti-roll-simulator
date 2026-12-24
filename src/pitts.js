@@ -2,7 +2,7 @@
 // Metres: x right, y up, nose toward -z, with your eye at z = 0 and the roll axis at y = 0.
 // Spans are the real 17 ft 4 in and 15 ft 6 in; the rest is shaped by eye from a photo.
 import * as THREE from 'three';
-import { body, DARK, material, plate, propeller, rod, station, STEEL, tailplane, wheel, WHITE, wing } from './airframe.js';
+import { body, DARK, material, plate, propeller, rod, stinger, station, STEEL, tailplane, wheel, WHITE, wing } from './airframe.js';
 
 export const RED = '#c4161c';
 const DEEP = '#8e1016';
@@ -43,6 +43,6 @@ export function pittsModel() {
     wheel(group, side * .76, -1.03, -1.15, RED);
     rod(group, [side * .03, .7, 2], [side * .6, .11, 1.95], .008, STEEL);
   }
-  rod(group, [0, -.05, 2.1], [0, -.3, 2.6], .015, DARK);
+  stinger(group, [0, -.05, 2.1], [0, -.3, 2.6], .015);
   group.scale.setScalar(1.33); return { group, ailerons };
 }

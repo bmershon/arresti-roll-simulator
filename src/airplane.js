@@ -6,6 +6,7 @@ export const AIRPLANES = [
   { id: 'sukhoi', name: 'Sukhoi Su-26', rate: 360 },
   { id: 'panzl', name: 'Panzl S-330', rate: 400 },
   { id: 'edge', name: 'Edge 540', rate: 400 },
+  { id: 'coats', name: 'Team Coats', rate: 400 },
   { id: '330lx', name: 'Extra 330LX', rate: 420 },
   { id: '330sc', name: 'Extra 330SC', rate: 420 },
   { id: '330sx', name: 'Extra 330SX', rate: 450 },

@@ -8,8 +8,15 @@
 //   Also: checks on the body, as [z range, 0 to 256 range, light, dark]; wing, if not the main color; tip, a dark wingtip; root, a jagged dark wing root as [part of the chord, metres
 //   out]; bars, three black and three white under each wing, equally wide, ailerons too, or your own list of cuts, from white to white; topChecks, checks on top of the wing as [chord from, to, rows, columns, color], on the tail too; rootColor, for a root that is not the tip's color, with a dark edge; lead, a colored leading edge under the wing and tail as [color, back to, dark line to, line color]; bolts, shapes on the body as [z, 0 to 256]; bands on the fin as [from, to, color]; and lines down the cowling
 //   from the seat, [from, to] at its front and at the back, where 16 is the top and 0 the side.
+//   flashes and wingFlashes: shapes on the body as [z, 0 to 256] and on the wing as [metres out, part of the chord].
+//   tailFlashes: the same on top of the tail.  tips: a band on top of each wingtip, as [color, metres out].
+//   A color there, or on a fin band, may be two: right side, left side.  text: on both sides of the body, as [words, z from, to, 0 to 256, color].  legs: where the wheels are.  spring: where the tailwheel's ends.  cheeks: a second body for a cowling in two parts, wide beside
+//   the spinner, over a round chin.
 const EXTRA_NOSE = [[-2.74, .4, .38], [-2.72, .485, .49], [-2.66, .555, .555], [-2.5, .6, .592], [-2.2, .628, .612], [-1.8, .65, .612], [-1.4, .668, .598], [-1.05, .682, .562], [-.62, .69, .565]];
 const extraTail = (z, half = 1.32) => [[0, z], [half, z + .12], [half, z + .78], [0, z + .91]];
+const ACCENT = ['#1d2226', '#d0191f']; // a color for the right side and one for the left
+/** Two lightning bolts by the wing root, from the leading edge back toward the body. */
+const BOLTS = [[[1.02, 0], [1.36, 0], [1.1, .42], [.92, .42]], [[1.02, .3], [1.24, .3], [.85, .8], [.82, .8]], [[.6, 0], [.9, 0], [.7, .38], [.54, .38]], [[.6, .27], [.82, .27], [.5, .72], [.48, .72]]];
 const WHITE = '#f4f4ee', BLACK = '#1d2226', NAVY = '#1b2334', YELLOW = '#f2c811';
 /** A body from [z, half width, top, bottom]. */
 const hull = list => list.map(([z, w, top, bottom]) => [z, w, (top - bottom) / 2, (top + bottom) / 2]);
@@ -56,6 +63,21 @@ export const MONOPLANES = {
     paint: {
       main: '#c9161d', belly: '#14171c', trim: [[WHITE, 80, 86], ['#a9b1b6', 86, 114], [WHITE, 114, 119]], checks: [[-2.3, -1], [0, 114], '#c3c9cc', '#4d545a'], bolts: ['#14171c', [[-1.85, 0], [-1.55, 50], [-1.2, 82], [-1, 82], [-1, 0]]],
       chord: [[0, .3, '#c9161d'], [.3, .32, '#14171c'], [.32, 1, WHITE]], topChecks: [.35, .67, 4, 24, '#59636b'], root: [[.3, .95], [1, .5]], rootColor: '#c9161d', under: '#2a2f3c', bars: [0, .3, .42, .54, .67, .78, .91, 1], lead: ['#c9161d', .27, .29, '#14171c'], spinner: '#c9161d', fin: '#c9161d', bands: [[-.06, .13, '#a9b1b6'], [.13, .16, WHITE]], tailUnder: WHITE, gear: '#a9b1b6', seam: '#64100e',
+    },
+  },
+  // Team Coats' Edge 540, N22ZE: the same airframe on shorter legs, with a race cowling: wide cheeks with slit inlets beside
+  // the spinner, over a deep round chin with one intake. By eye from their videos, a front view and one from above. Its accents are black on the right side and red on the left.
+  coats: {
+    wing: { half: 3.71, le: -1.12, root: 1.64, tip: .84, sweep: .07, y: -.12 }, eye: .4, spinner: -2.8, nose: EXTRA_NOSE.map(([z, top, half]) => [z * .97, .69 - (.69 - top) * .85, half * (.93 - .2 * Math.min(1, (-.62 - z) / 1.6))]),
+    rings: hull([[-2.24, .24, .16, -.16], [-2.14, .34, .19, -.44], [-1.9, .4, .23, -.62], [-1.4, .42, .31, -.65], [-.35, .41, .41, -.5], [.7, .31, .55, -.35], [2.3, .12, .42, -.16], [3, .04, .3, -.08]]),
+    canopy: [.3, .15, .29, .36, .6], tail: [[0, 2.28], [1.17, 2.42], [1.17, 3], [0, 3.1]], tailY: .25, fin: [[2.25, .4], [2.86, 1.27], [3.26, 1.27], [3.55, -.05], [3, -.08]], legs: [.8, -.93, -1.15], spring: [0, -.2, 3.58],
+    cheeks: [[-2.3, .1, .08, 0], [-2.27, .34, .12, 0], [-2.16, .43, .155, 0], [-1.9, .47, .175, .01], [-1.4, .46, .2, .03], [-.9, .42, .23, .06], [-.4, .34, .24, .1]],
+    paint: {
+      main: '#f1f2f0', stripe: '#f1f2f0', under: BLACK, bars: [0, .08, .26, .408, .556, .704, .852, 1], spinner: '#d0191f', fin: '#f1f2f0', bands: [[.98, 1.27, ACCENT]], tailUnder: WHITE, gear: '#e6e9ea', seam: '#8d9397', lines: [BLACK, [[10.4, 12.6], [7.5, 10.5]]],
+      flashes: [[BLACK, [-2.2, 178], [-.9, 181], [.3, 177], [2.6, 186], [.3, 171], [-.9, 174]], [ACCENT, [-1.95, 146], [-1.1, 146], [-.75, 100], [-1.4, 72]],
+        [ACCENT, [-1.4, 84], [-.3, 100], [.2, 116], [.6, 106], [2.9, 116], [.7, 98], [-.3, 92]], [ACCENT, [.55, 94], [2.7, 111], [.85, 87]]],
+      text: ['TEAM COATS', .02, .86, 153, BLACK],
+      wingFlashes: BOLTS.map(b => [ACCENT, ...b]), tailFlashes: BOLTS.map(b => [ACCENT, ...b.map(([s, u]) => [s * .42 - .06, u])]), tips: [ACCENT, 3.34],
     },
   },
   // The Su-26M in the National Air and Space Museum, without its belly tank. Measured from a three-view, 7.8 by 6.83 m:

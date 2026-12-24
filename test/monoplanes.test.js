@@ -9,7 +9,7 @@ test('every airplane you can pick has its own shape', () => {
   assert.equal(monoplane('own'), MONOPLANES['330sc']);
 });
 test('spans are the published ones, and bodies run nose to tail', () => {
-  const span = { sukhoi: 7.8, panzl: 7.42, edge: 7.42, '330lx': 8, '330sc': 7.5, '330sx': 7.8, xa42: 7.5 };
+  const span = { sukhoi: 7.8, panzl: 7.42, edge: 7.42, coats: 7.42, '330lx': 8, '330sc': 7.5, '330sx': 7.8, xa42: 7.5 };
   for (const [id, m] of Object.entries(MONOPLANES)) {
     assert.equal(m.wing.half * 2, span[id], id);
     for (const list of [m.rings, m.nose]) list.slice(1).forEach((r, i) => assert.ok(r[0] > list[i][0], `${id}: out of order`));

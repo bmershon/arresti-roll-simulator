@@ -75,7 +75,7 @@ export function body(group, rings, draw) {
     if (i && j) { const k = i * (n + 1) + j; index.push(k, k - 1, k - n - 2, k, k - n - 2, k - n - 1); }
   } });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(index); g.computeVertexNormals();
-  group.add(new THREE.Mesh(g, material(canvas(512, 1024, c => draw(c, z => 1024 * (1 - (z - z0) / long))))));
+  group.add(new THREE.Mesh(g, material(canvas(1024, 2048, c => { c.scale(2, 2); draw(c, z => 1024 * (1 - (z - z0) / long)); }))));
   const [z, r, , y] = rings[0], face = new THREE.Mesh(new THREE.CircleGeometry(r, 24), material(null, DARK)); face.rotation.y = Math.PI; face.position.set(0, y, z - .002); group.add(face);
 }
 /** The level tail. points: [x, z] round the right half, front to back. */
@@ -86,9 +86,14 @@ export function tailplane(group, points, y, color) {
   top.computeVertexNormals();
   group.add(new THREE.Mesh(top, material(rays({ half, le, chord, sweep: 0 }, color, .1, [0, 15, 32, 50, 68, 80, 90]))), new THREE.Mesh(top.clone().translate(0, -.03, 0), material(null, color)));
 }
-export function wheel(group, x, y, z, color) {
+export function wheel(group, x, y, z, color, pants = 1) {
   const w = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .1, 16).rotateZ(Math.PI / 2), material(null, DARK)); w.position.set(x, y, z); group.add(w);
-  const pant = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), material(null, color)); pant.position.set(x, y + .06, z + .07); pant.scale.set(.09, .15, .36); group.add(pant);
+  const pant = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), material(null, color)); pant.position.set(x, y + .06, z + .07); pant.scale.set(.09 * pants, .15, .36 * pants); group.add(pant);
+}
+/** The spring under the tail, from a to b, with a small wheel at its end. */
+export function stinger(group, a, b, r) {
+  rod(group, a, b, r, DARK);
+  const w = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .03, 14).rotateZ(Math.PI / 2), material(null, DARK)); w.position.set(b[0], b[1] - .03, b[2]); group.add(w);
 }
 export function propeller(group, y, z, r) {
   const cone = new THREE.Mesh(new THREE.ConeGeometry(.16, .36, 20).rotateX(-Math.PI / 2), material(null, STEEL)); cone.position.set(0, y, z - .17); group.add(cone);
