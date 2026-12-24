@@ -1,8 +1,8 @@
 // Roll response. Full aileron settles at the airplane's roll rate; `lag` is how long the roll
 // takes to build and to die away (the roll mode time constant).
 export const AIRPLANES = [
-  { id: 'decathlon', name: 'Decathlon', rate: 90 },
-  { id: 'pitts', name: 'Pitts', rate: 240 },
+  { id: 'decathlon', name: 'Super Decathlon', rate: 90 },
+  { id: 'pitts', name: 'Pitts S-1S', rate: 240 },
   { id: 'sukhoi', name: 'Sukhoi', rate: 380 },
   { id: '330sc', name: 'Extra 330SC', rate: 420 },
   { id: 'xa42', name: 'XA42', rate: 450 },

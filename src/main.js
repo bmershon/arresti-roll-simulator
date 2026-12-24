@@ -297,16 +297,25 @@ function buildSettings() {
 }
 function toggle(open = $('settings').hidden) { if (open) buildSettings(); $('settings').hidden = !open; $('open').setAttribute('aria-expanded', open); (open ? $('close') : $('open')).focus({ preventScroll: true }); if (!open) document.activeElement.blur(); }
 
+/** Back to the start screen, to pick another airplane or stop. The score is kept. */
+function menu() {
+  if (!flying) return;
+  clearTimeout(leaving); leaving = 0; $('cut').className = ''; stopFilm(); sunk = 0; flying = false; went = 0; gust = 0; world.turn = 0;
+  $('settings').hidden = true; $('open').setAttribute('aria-expanded', false); $('result').hidden = true; layoutSides();
+  $('planes').replaceChildren(planePicker()); $('start').hidden = false; document.body.classList.add('starting'); sound.rest(); document.activeElement.blur();
+}
 function fly() { flying = true; document.body.classList.remove('starting'); $('start').hidden = true; sound.start(); document.activeElement.blur(); next(); }
 $('go').onclick = fly; $('open').onclick = () => toggle(); $('close').onclick = () => toggle(false);
 for (const [id, f] of [['next', next], ['again', again], ['show', showMe]]) $(id).onclick = e => { leave(f); e.currentTarget.blur(); };
 $('rewatch').onclick = e => { watch(); e.currentTarget.blur(); };
+$('menu').onclick = menu;
 $('reset').onclick = e => { tally = []; showTally(); e.currentTarget.blur(); };
 for (const r of document.querySelectorAll('#look input')) r.onchange = () => { setLook(r.value); r.blur(); };
 addEventListener('hashchange', () => location.reload()); // a teammate's link opened over this page
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-  if (e.code === 'Escape' && !$('settings').hidden) { toggle(false); return; }
+  if (e.code === 'Escape') { e.preventDefault(); if (!$('settings').hidden) toggle(false); else menu(); return; }
+  if (!flying && e.target.tagName === 'INPUT' && (e.code === 'Enter' || (e.code === 'Space' && e.target.checked))) { e.preventDefault(); fly(); return; } // an airplane was just picked
   if (/INPUT|SELECT|BUTTON|^A$/.test(e.target.tagName)) return;
   if (!flying) { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); fly(); } return; }
   const act = { Space: () => leave(next), Enter: () => leave(again), KeyN: () => leave(next), KeyR: () => leave(again), KeyV: watch, KeyD: () => leave(showMe), KeyS: () => toggle(), KeyM: () => { change('sound', !s.sound); sound.set(s.sound); }, Digit1: () => setLook('left'), Digit2: () => setLook('forward'), Digit3: () => setLook('right') }[e.code];

@@ -9,6 +9,7 @@ export class Sound {
     const buf = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate), d = buf.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { b = .97 * b + .03 * (Math.random() * 2 - 1); d[i] = b * 4; }
     const n = ac.createBufferSource(); n.buffer = buf; n.loop = true; const nf = ac.createBiquadFilter(); nf.type = 'lowpass'; nf.frequency.value = 700; this.wind = ac.createGain(); this.wind.gain.value = .03; n.connect(nf).connect(this.wind).connect(out); n.start();
   }
+  rest() { this.ac?.suspend(); }
   /** roll: share of the full roll rate, 0..1 */
   air(roll) { if (this.ac) this.wind.gain.setTargetAtTime(.03 + .07 * roll, this.ac.currentTime, .06); }
   stop(good) {

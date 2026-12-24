@@ -25,6 +25,7 @@ Then open http://localhost:8090/ in Chrome. There is nothing to install or build
 | Show me (a perfect one) | D |
 | Look left, ahead, right | 1, 2, 3 |
 | Settings, sound | S, M |
+| Back to the menu, to pick another airplane | Esc |
 
 After each try it replays in real time, over and over until you refly it or go on, with your stick or keys moving just as you moved them. Two strips run along with it: your stick above, the airplane below, and a white mark where letting go would have been perfect. Turn this off in Settings.
 
@@ -72,6 +73,8 @@ Random rolls follow what an Unlimited Unknown allows on each line, including the
 | `src/judge.js` | Finds the stops in a recording and marks them |
 | `src/symbol.js` | Aresti symbols |
 | `src/model.js` | The airplane from outside, for the judges' view |
+| `src/pitts.js`, `src/decathlon.js` | The red Pitts S-1S and the Super Decathlon, inside and out |
+| `src/airframe.js` | Wings, bodies and struts those two share |
 | `src/replay.js` | Your last try, played back and explained |
 | `src/figures.js` | The lines from the team's figure guide |
 | `src/airplane.js` | Roll response and the demonstration |
