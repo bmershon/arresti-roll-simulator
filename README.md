@@ -32,7 +32,7 @@ Then open http://localhost:8090/ in Chrome. There is nothing to install or build
 
 After each try it replays in real time, over and over until you refly it or go on, with your stick or keys moving just as you moved them. Two strips run along with it: your stick above (up is right, down is left), the airplane below, and a white mark where letting go would have been perfect. Turn this off in Settings.
 
-The rolls come from real figures: the lines of the 151 unknown figures in the USA Advanced Team 2027 Pilot Figure Guide, so you only practice combinations that were proposed for that kind of line. Each starts upright or inverted as the figure does, and Settings can limit you to one or the other. Lines with a flick are skipped until the simulator can fly one. The card shows only your roll, dashed red where you are inverted; the whole figure is ghosted beside the judges' view, with your line lit up. The drawings are cropped from the team's guide into `figures/`, which is not in git; without them that panel is hidden. Settings has a table to choose which kinds of rolls you get on each line, and can switch to random contest rolls instead.
+The rolls come from real figures: the lines of the 151 unknown figures in the USA Advanced Team 2027 Pilot Figure Guide, so you only practice combinations that were proposed for that kind of line. Each starts upright or inverted as the figure does, and Settings can limit you to one or the other. Lines with a flick are skipped until the simulator can fly one. The card shows only your roll, dashed red where you are inverted; the whole figure is ghosted beside the judges' view, with your line lit up. The drawings in `figures/` are cropped from the team's guide and belong to its authors; without them that panel is hidden. Settings has a table to choose which kinds of rolls you get on each line, and can switch to random contest rolls instead.
 
 You get 1.5 seconds to read each roll, then it is time to go. Afterwards your try replays until you refly it or go on to the next figure. Settings can make it refly by itself.
 
@@ -50,7 +50,7 @@ Small windows at the sides stand in for peripheral vision, with a look down over
 
 **Your airplane:** pick one or set the roll rate yourself. *Copy a link to these settings* gives teammates the same airplane, rolls and scenery. The page's address always holds those settings too, so you can bookmark a setup or copy the address. Your seat, width of view, sound and side windows stay in your own browser.
 
-**Share a try:** *Share*, beside the result, copies a link that plays your roll back to anyone, with your airplane, your hands and your stops. They can then press Enter to try it themselves. The whole flight is in the link; nothing is uploaded.
+**Share a try:** *Share replay*, next to *Refly* and *New figure* after each try, copies a link that plays your roll back to anyone, with your airplane, your hands and your stops. They can then press Enter to try it themselves. The whole flight is in the link; nothing is uploaded.
 
 It is made for a computer with a 13 inch screen or larger. It opens on phones and tablets, with a note saying so.
 

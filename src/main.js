@@ -148,13 +148,13 @@ function finish(now) {
   const points = n => (n % 1 ? `${Math.floor(n) || ''}½` : `${n}`);
   text('r-say', `${shared ? 'Shared with you. ' : demo ? 'Demonstration. ' : ''}${result.wrong ? `CIVA hard zero: ${result.wrong.toLowerCase()}` : result.lost ? `CIVA deductions: −${points(result.lost)}` : 'No CIVA deductions'}${free ? '. Snap on, not counted' : ''}`);
   $('r-marks').replaceChildren(...result.marks.map(m => { const li = el('li'); li.append(el('b', '', `−${points(m.points)}`), el('span', '', m.text)); return li; }));
-  $('rewatch').hidden = !!demo; $('share').hidden = !mine; text('share', 'Share'); $('stick').hidden = true; $('hint').hidden = true; $('result').hidden = false;
+  $('rewatch').hidden = !!demo; $('share').hidden = !mine; text('share', 'Share replay'); $('stick').hidden = true; $('hint').hidden = true; $('result').hidden = false;
   if (mine) showTally(); if (shared || (mine && s.replay)) replay(now, 0.6);
 }
 
 /** Puts a link to this try on the clipboard, or in a phone's or tablet's share sheet. */
 async function share() {
-  const fly = flight && pack(flight), say = t => { text('share', t); setTimeout(() => { if ($('share').textContent === t) text('share', 'Share'); }, 2500); };
+  const fly = flight && pack(flight), say = t => { text('share', t); setTimeout(() => { if ($('share').textContent === t) text('share', 'Share replay'); }, 2500); };
   if (!fly) { say('Settings changed mid-roll'); return; }
   const url = toReplay(flown, fly, page);
   try { if (touchOnly.matches && navigator.share) { await navigator.share({ title: 'Aresti roll', url }); return; } } catch (e) { if (e.name === 'AbortError') return; }
