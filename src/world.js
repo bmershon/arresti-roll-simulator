@@ -13,7 +13,9 @@ const MILE = 1609.344, WRAP = 16 * MILE, DEG = Math.PI / 180;
 export const TURN = { left: 67, forward: 0, right: -67 }; // degrees to the left: how far a pilot's head turns
 const INSET_FOV = 66, SEAT = 19 / 12 * .3048, EYE = 17 / 12 * .3048; // EYE: the starting eye height in settings.js
 /** Leaning to the side to look down behind the wing: degrees to the left, degrees down, metres to the right. */
-const OVER = { 'over-left': [106, 41, -.5], 'over-right': [-106, 41, .5] };
+const DOWN = 13; // degrees you look down at a wingtip
+/** Over each shoulder: degrees to the left, degrees down, and metres you lean. */
+const OVER = { 'over-left': [110, 19, -.5], 'over-right': [-110, 19, .5] }, OVER_FOV = 84; // high enough to see what is coming over the wing before a stop, far enough back to see straight down in a climb
 /** The chief judge's eye: seated, 3 ft up, level with the middle of the box and back from its edge. The
  *  airplane flies past from left to right. */
 const JUDGE = { back: 200, eye: 3 * .3048 }, BOX_HALF = 500;
@@ -252,8 +254,6 @@ function buildCockpit(kind) {
   }
   const blur = (r0, r1, color, opacity) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 72), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false })); m.position.set(0, radial ? 0 : .1, nose[0][0] - .12); front.add(m); };
   blur(.1, 1, '#20262a', .045); blur(1, 1.02, '#ffffff', .05);
-  // The sighting post on the nose.
-  const post = new THREE.Mesh(new THREE.BoxGeometry(.009, .16, .009), black('#0c0e0f')); post.position.set(0, pitts ? .65 : cabin ? .62 : radial ? .59 : .745, -1.0); front.add(post);
   return { group, front, ailerons, radial, edge: pitts || cabin ? [2.15, .5] : [-nose[2][0], nose[2][1] + .005] }; // edge: how far ahead and how high the far end of the cowling is
 }
 
@@ -323,7 +323,7 @@ export class World {
     const right = right0.clone().multiplyScalar(Math.cos(r)).addScaledVector(up0, -Math.sin(r)), up = up0.multiplyScalar(Math.cos(r)).addScaledVector(right0, Math.sin(r));
     this.body.setFromRotationMatrix(this.m.makeBasis(right, up, f.clone().negate()));
     this.u.uAxes.value = this.axes ? (pitch < 0 ? 2 : 1) : 0;
-    const want = TURN[look]; this.turn += (want - this.turn) * (dt ? 1 - Math.exp(-dt * 11) : 1);
+    this.face(look, dt ? 1 - Math.exp(-dt * 11) : 1);
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight, ratio = Math.min(devicePixelRatio, 2);
     if (this.w !== w || this.h !== h || this.ratio !== ratio) { this.w = w; this.h = h; this.ratio = ratio; this.gl.setPixelRatio(ratio); this.gl.setSize(w, h, false); }
     this.far.position.set(0, alt, 0); this.near.position.set(0, this.eye, 0).applyQuaternion(this.body); this.far.position.add(this.near.position); // the roll axis is at 0; you sit above it
@@ -333,19 +333,28 @@ export class World {
     const u = this.u, wrap = v => ((v + WRAP / 2) % WRAP + WRAP) % WRAP - WRAP / 2;
     u.uAt.value.set(across, wrap(-along)); u.uAlt.value = alt;
     this.tents.position.set(BOX_HALF + JUDGE.back - across, 0, -wrap(-along)); this.tents.visible = this.axes;
-    this.gl.setScissorTest(false); this.gl.setViewport(0, 0, w, h); this.view(this.turn, this.fov, w / h);
+    this.gl.setScissorTest(false); this.gl.setViewport(0, 0, w, h);
+    if (look === 'judge') this.fromJudge(along, across, alt, aileron, w / h);
+    else { this.lean(this.side); this.view(this.turn, this.fov, w / h, this.down); this.lean(0); }
     this.gl.setScissorTest(true);
     for (const { x, y, w: iw, h: ih, look: l, opacity = 1 } of insets) { // y down from the top of the page
       this.gl.setViewport(x, h - y - ih, iw, ih); this.gl.setScissor(x, h - y - ih, iw, ih);
       const pane = opacity < 1 ? this.panes[l] ||= new THREE.WebGLRenderTarget(1, 1, { samples: 4 }) : null;
       if (pane) { pane.setSize(Math.round(iw * ratio), Math.round(ih * ratio)); this.gl.setRenderTarget(pane); }
-      if (OVER[l]) { const [turn, down, lean] = OVER[l]; this.near.position.set(lean, this.eye, 0).applyQuaternion(this.body); this.view(turn, 74, iw / ih, down); this.near.position.set(0, this.eye, 0).applyQuaternion(this.body); }
+      if (OVER[l]) { const [turn, down, side] = OVER[l]; this.lean(side); this.view(turn, OVER_FOV, iw / ih, down); this.lean(0); }
       else this.view(TURN[l], 2 * Math.atan(Math.tan(INSET_FOV * DEG / 2) * Math.max(1, 1.5 * ih / iw)) / DEG, iw / ih); // a tall window sees more up and down, not less to the sides
       if (pane) { this.gl.setRenderTarget(null); this.pane.uMap.value = pane.texture; this.pane.uOpacity.value = opacity; this.gl.render(this.glass, this.flat); }
     }
     if (judge) { const { x, y, w: iw, h: ih } = judge; this.gl.setViewport(x, h - y - ih, iw, ih); this.gl.setScissor(x, h - y - ih, iw, ih); this.fromJudge(along, across, alt, aileron, iw / ih); }
     this.gl.setScissorTest(false);
   }
+
+  /** Turns your head part of the way toward a view, or all the way. */
+  face(look, part = 1) {
+    const turn = TURN[look] ?? 0, to = OVER[look] ?? [turn, DOWN * Math.abs(turn) / TURN.left, 0];
+    [this.turn, this.down, this.side] = [this.turn, this.down, this.side].map((v = 0, i) => v + (to[i] - v) * part);
+  }
+  lean(side) { this.near.position.set(side, this.eye, 0).applyQuaternion(this.body); }
 
   /** The airplane as the judges see it. The angle is true; a long lens keeps the airplane the same size. */
   fromJudge(along, across, alt, aileron, aspect) {
@@ -355,12 +364,12 @@ export class World {
     c.up.set(0, 1, 0); c.lookAt(0, alt, 0); c.fov = 2 * Math.atan(4.6 / far) / DEG; c.aspect = aspect; c.near = 50; c.far = 100000; c.updateProjectionMatrix();
     group.position.set(0, alt, 0); group.quaternion.copy(this.body);
     for (const { hinge, axis, side } of ailerons) hinge.quaternion.setFromAxisAngle(axis, -side * aileron * 25 * DEG);
-    this.land.visible = this.tents.visible = false; this.gl.clear(); this.gl.render(this.outside, c); this.land.visible = true; // only sky behind it, from down here
+    const tents = this.tents.visible; this.land.visible = this.tents.visible = false; this.gl.clear(); this.gl.render(this.outside, c); this.land.visible = true; this.tents.visible = tents; // only sky behind it, from down here
     c.near = far - 20; c.far = far + 20; c.updateProjectionMatrix(); this.gl.clearDepth(); this.gl.render(this.show, c);
   }
 
   /** Draws what you see with your head turned this many degrees to the left. */
-  view(turn, fov, aspect, down = 13 * Math.abs(turn) / TURN.left) {
+  view(turn, fov, aspect, down = DOWN * Math.abs(turn) / TURN.left) {
     const head = new THREE.Quaternion().setFromEuler(new THREE.Euler(-down * DEG, turn * DEG, 0, 'YXZ')), u = this.u, t = Math.tan(fov * DEG / 2);
     for (const c of [this.far, this.near]) { c.aspect = aspect; c.fov = fov; c.updateProjectionMatrix(); c.quaternion.copy(this.body).multiply(head); }
     u.uTan.value.set(t * aspect, t); u.uSunCam.value.copy(u.uSun.value).applyQuaternion(this.far.quaternion.clone().invert());

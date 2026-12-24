@@ -1,28 +1,30 @@
-import { World, TURN } from './world.js';
-import { Input } from './input.js';
+import { World } from './world.js';
+import { Input, Hands } from './input.js';
 import { Sound } from './sound.js';
-import { Roller, Demo, AIRPLANES, STEP } from './airplane.js';
+import { Demo, AIRPLANES, STEP } from './airplane.js';
+import { Flight, pack, unpack, BOX, TOP, LEVEL, climb, entry, tooLow } from './flight.js';
 import { LINES, KINDS, randomCall, parse, callText, stopsFor, catalogNumber, kFactor, legal, calls, kindsOn, linesOn } from './rolls.js';
 import { symbol } from './symbol.js';
 import { story, span, caption, tape } from './replay.js';
 import { FLYABLE, ghost } from './figures.js';
-import { judge } from './judge.js';
-import { load, save, fromLink, toLink } from './settings.js';
+import { judge, near5 } from './judge.js';
+import { load, save, fromLink, toLink, toReplay, fromReplay } from './settings.js';
 
 const $ = id => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const text = (id, s) => { const e = $(id); if (e.textContent !== s) e.textContent = s; };
 
-let s = fromLink(location.hash, load());
-if (location.hash) save(s);
+const sent = fromReplay(location.hash, load()); // someone's try, to watch. Your own settings are not overwritten until you change one.
+let s = sent?.s ?? fromLink(location.hash, load());
+if (location.hash && !sent) save(s);
 /** The address always holds the settings, so a bookmark or a copied address brings them back. */
-const address = () => toLink(s, location.origin + location.pathname + location.search);
+const page = location.origin + location.pathname + location.search, address = () => toLink(s, page);
 const bake = () => { try { history.replaceState(null, '', address()); } catch { /* too many changes at once for this browser */ } };
-let baking = 0; bake();
+let baking = 0; if (!sent) bake();
 const world = new World($('view')), sound = new Sound();
 const input = new Input({ next: () => leave(next), again: () => leave(again), look: v => setLook(v) });
 world.set(s); sound.on = s.sound;
 
-let call, stops, base, look, plane, demo, samples, result, shownStops, doneAt, simT, went = 0, speed = 0, setup = 0, flying = false, gust = 0, tally = [];
+let flight, ready, flown, shared = false, call, stops, base, look, plane, demo, samples, result, shownStops, doneAt, simT, went = 0, speed = 0, setup = 0, flying = false, tally = [];
 const pitchOf = l => LINES[l].pitch;
 
 const fits = c => c.rolls.every(r => kindsOn(s.on, c.line).some(k => KINDS[k].has(r))) && !(s.combos === 'none' && c.rolls[1]) && !(s.combos === 'all' && !c.rolls[1]);
@@ -58,8 +60,9 @@ function again() { if (flying && call) begin(); }
 function showMe() { if (flying && call) { begin(); demo = new Demo(stops, s.rate); } }
 
 function begin() {
-  stops = stopsFor(call.rolls); base = call.inverted ? 180 : 0; plane = new Roller(s.rate, s.lag); demo = null; samples = []; result = null; shownStops = 0; doneAt = null; setup = SETUP; speed = entry(pitchOf(call.line)); went = -SETUP * speed; sunk = 0; stopFilm(); $('tape').innerHTML = ''; gust = 0;
-  look = 'forward'; world.turn = TURN[look]; simT = performance.now() / 1000;
+  if (shared) { shared = false; bake(); }
+  stops = stopsFor(call.rolls); base = call.inverted ? 180 : 0; flight = null; plane = { angle: 0, p: 0, ail: 0 }; demo = null; samples = []; result = null; shownStops = 0; doneAt = null; setup = SETUP; ready = new Hands(); speed = entry(pitchOf(call.line)); went = -SETUP * speed; sunk = 0; stopFilm(); $('tape').innerHTML = '';
+  look = 'forward'; world.face(look); simT = performance.now() / 1000;
   $('symbol').innerHTML = symbol(call.line, call.rolls, call.inverted);
   text('line', `${LINES[call.line].name}${upDown(call.line) ? '' : call.inverted ? ', start inverted' : ', start upright'}`); text('rolls', callText(call.rolls));
   text('cat', call.rolls.map(r => `${catalogNumber(r, call.line)}${r.flick ? '' : `  K ${kFactor(r, call.line)}`}`).join('   +   '));
@@ -74,35 +77,38 @@ function begin() {
 function setLook(v) { if (!call) return; look = v; syncLook(); }
 /** Small views beside the main one, for the corner of your eye. Looking ahead you get both wingtips;
  *  looking at a wingtip you get the nose, on the side it would be. */
-const SIDES = { forward: { left: 'left', right: 'right' }, left: { right: 'forward' }, right: { left: 'forward' } };
+const BOTH = { left: 'left', right: 'right' }, SIDES = { forward: BOTH, judge: BOTH, 'over-left': BOTH, 'over-right': BOTH, left: { right: 'forward' }, right: { left: 'forward' } };
 let insets = [], judgeBox = null;
 /** Looking ahead on these lines the horizon runs out past the side windows, so they fade to let it through. */
 const SEE_THROUGH = ['level', 'down45'], FAINT = 0.2;
 /** H puts the side windows, the judges' view and the figure away, for a clear look ahead, and brings them back. */
 let bare = false;
-const hideViews = () => { bare = !bare; document.body.classList.toggle('bare', bare); $('views').setAttribute('aria-pressed', bare); layoutSides(); };
+const hideViews = () => { bare = !bare; if (bare && !(look in VIEWS)) look = 'forward'; document.body.classList.toggle('bare', bare); $('views').setAttribute('aria-pressed', bare); syncLook(); };
+const VIEWS = { left: 1, forward: 1, right: 1 }; // the ones with their own keys, so you can always get back
 function layoutSides() {
   const faint = look === 'forward' && SEE_THROUGH.includes(call?.line), opacity = faint ? FAINT : 1; document.body.classList.toggle('faint', faint);
-  insets = []; $('judge').hidden = !(s.judge && flying && !bare);
-  const j = $('judge').getBoundingClientRect(); judgeBox = j.width > 60 && j.height > 60 ? { x: j.left + 2, y: j.top + 2, w: j.width - 4, h: j.height - 4 } : null;
+  insets = []; judgeBox = null;
+  // Click any window to swap it with the main view. The one you are looking through shows straight ahead instead, to go back.
+  const place = (box, to) => { const r = box.getBoundingClientRect(), at = { x: r.left + 2, y: r.top + 2, w: r.width - 4, h: r.height - 4 }; if (r.width <= 60 || r.height <= 60) return; if (to === 'judge') judgeBox = at; else insets.push({ ...at, look: to, opacity }); };
+  const swap = (box, mine, name, show) => { box.hidden = !show; if (!show) return; const to = look === mine ? 'forward' : mine; box.firstElementChild.textContent = look === mine ? 'Ahead' : name; box.onclick = () => { setLook(to); box.blur(); }; place(box, to); };
+  swap($('judge'), 'judge', 'Judges’ view', s.judge && flying && !bare);
   for (const side of ['left', 'right']) {
     const box = $(`side-${side}`), to = s.sides && flying && !bare ? SIDES[look][side] : null; box.hidden = !to; if (!to) continue;
     box.firstElementChild.textContent = { left: 'Left wing', right: 'Right wing', forward: 'Ahead' }[to]; box.onclick = () => { setLook(to); box.blur(); };
-    const r = box.getBoundingClientRect(); if (r.width > 60 && r.height > 60) insets.push({ x: r.left + 2, y: r.top + 2, w: r.width - 4, h: r.height - 4, look: to, opacity });
+    place(box, to);
   }
   for (const side of ['left', 'right']) {
-    const box = $(`over-${side}`); box.hidden = !(s.sides && flying && !bare);
-    const r = box.getBoundingClientRect(); if (r.width > 60 && r.height > 60) insets.push({ x: r.left + 2, y: r.top + 2, w: r.width - 4, h: r.height - 4, look: `over-${side}`, opacity });
+    swap($(`over-${side}`), `over-${side}`, `Over ${side} shoulder`, s.sides && flying && !bare);
   }
 }
 addEventListener('resize', layoutSides);
 function syncLook() { layoutSides(); for (const r of document.querySelectorAll('#look input')) r.checked = r.value === look; }
 
-const off = e => `${Math.abs(e).toFixed(Math.abs(e) < 9.5 ? 1 : 0)}° ${e > 0 ? 'over' : 'short'}`;
+const off = e => `${near5(e)}° ${e > 0 ? 'over' : 'short'}`;
 function showStops(upTo = result.stops.length) {
   while (shownStops < upTo) {
     const x = result.stops[shownStops], li = $('dots').children[shownStops++];
-    li.classList.add(x.onGoal ? 'good' : 'off'); li.textContent = stops.length > 5 ? (x.onGoal ? '✓' : `${x.error > 0 ? '+' : '−'}${Math.abs(x.error).toFixed(0)}°`) : x.onGoal ? `✓ ${Math.abs(x.error).toFixed(1)}°` : off(x.error); sound.stop(x.onGoal);
+    li.classList.add(x.onGoal ? 'good' : 'off'); li.textContent = !near5(x.error) ? '✓' : `${x.onGoal ? '✓ ' : ''}${stops.length > 5 ? `${x.error > 0 ? '+' : '−'}${near5(x.error)}°` : off(x.error)}`; sound.stop(x.onGoal);
   }
 }
 
@@ -127,27 +133,44 @@ function filmed(now) {
   while (film.i < samples.length - 1 && samples[film.i + 1].t <= t) film.i++;
   while (film.lit < film.parts.length && film.parts[film.lit].t1 <= t) { film.lit++; showStops(film.lit); }
   film.move(t); const x = samples[film.i];
-  if (t >= film.to) { went = x.went; speed = x.speed; plane.angle = x.a; plane.p = x.p; gust = 0; showStops(); doneAt = now;
+  if (t >= film.to) { went = x.went; speed = x.speed; plane.angle = x.a; plane.p = x.p; flight.gust = 0; showStops(); doneAt = now;
     if (s.auto) stopFilm(); else { Object.assign(film, { start: now + 1.5, i: 0, lit: -1, seen: true }); document.body.classList.remove('replaying'); } // round and round until Enter or Space
   }
   return { ...x, text: film ? caption(film.parts, t, result.wrong, film.to) : '' };
 }
 
+/** Flown with snap on, even for part of it: practice, so it stays out of your stops. */
+const practice = () => !demo && !!flight && (flight.snap || samples.some(x => x.snap != null));
 function finish(now) {
   doneAt = now;
-  const mine = !demo, n = result.stops.length, good = result.stops.filter(x => x.onGoal && x.held).length;
-  if (mine) tally.push({ stops: result.stops, all: stops.length, good, mark: result.score, wrong: !!result.wrong });
-  text('r-score', result.wrong ? '' : result.score.toFixed(1));
-  text('r-say', result.wrong || `${demo ? 'Demonstration: ' : ''}${good} of ${stops.length} ${stops.length === 1 ? 'stop' : 'stops'} on goal and steady`);
-  $('r-marks').replaceChildren(...result.marks.map(m => { const li = el('li'); li.append(el('b', '', `−${m.points}`), el('span', '', m.text)); return li; }));
-  $('rewatch').hidden = !mine; $('stick').hidden = true; $('hint').hidden = true; $('result').hidden = false;
-  if (mine) { showTally(); if (s.replay) replay(now, 0.6); }
+  flown = structuredClone(s); const mine = !demo && !shared, n = result.stops.length, good = result.stops.filter(x => x.onGoal && x.held).length;
+  const free = practice(); if (mine && !free) tally.push({ stops: result.stops, all: stops.length, good, wrong: !!result.wrong });
+  const points = n => (n % 1 ? `${Math.floor(n) || ''}½` : `${n}`);
+  text('r-say', `${shared ? 'Shared with you. ' : demo ? 'Demonstration. ' : ''}${result.wrong ? `CIVA hard zero: ${result.wrong.toLowerCase()}` : result.lost ? `CIVA deductions: −${points(result.lost)}` : 'No CIVA deductions'}${free ? '. Snap on, not counted' : ''}`);
+  $('r-marks').replaceChildren(...result.marks.map(m => { const li = el('li'); li.append(el('b', '', `−${points(m.points)}`), el('span', '', m.text)); return li; }));
+  $('rewatch').hidden = !!demo; $('share').hidden = !mine; text('share', 'Share'); $('stick').hidden = true; $('hint').hidden = true; $('result').hidden = false;
+  if (mine) showTally(); if (shared || (mine && s.replay)) replay(now, 0.6);
+}
+
+/** Puts a link to this try on the clipboard, or in a phone's or tablet's share sheet. */
+async function share() {
+  const fly = flight && pack(flight), say = t => { text('share', t); setTimeout(() => { if ($('share').textContent === t) text('share', 'Share'); }, 2500); };
+  if (!fly) { say('Settings changed mid-roll'); return; }
+  const url = toReplay(flown, fly, page);
+  try { if (touchOnly.matches && navigator.share) { await navigator.share({ title: 'Aresti roll', url }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(url); say('Link copied'); } catch { text('hint', url); say('Could not copy'); }
+}
+/** Shows a try from a link, over and over, as you see your own. */
+function show(fly) {
+  const got = unpack(fly, s); if (!got) { bake(); return; }
+  takeSeat(); call = got.call; begin(); shared = true; setup = 0; ({ flight, samples } = got); plane = flight.plane; ({ went, speed } = flight);
+  const now = performance.now() / 1000; result = judge(samples, stops, { rate: s.rate, goal: s.goal, steady: s.steady }); showStops(); finish(now);
 }
 
 function showTally() {
   const all = tally.filter(t => !t.wrong).flatMap(t => t.stops), wanted = tally.reduce((n, t) => n + t.all, 0), good = tally.reduce((n, t) => n + t.good, 0);
   const mean = (l, f) => l.reduce((a, x) => a + f(x), 0) / l.length;
-  text('s-goal', wanted ? `${good} of ${wanted}` : '–'); text('s-miss', all.length ? `${mean(all, x => Math.abs(x.error)).toFixed(1)}°` : '–'); const marked = tally.filter(t => !t.wrong); text('s-mark', marked.length ? mean(marked, t => t.mark).toFixed(1) : '–');
+  text('s-goal', wanted ? `${good} of ${wanted}` : '–'); text('s-miss', all.length ? `${near5(mean(all, x => near5(x.error)))}°` : '–');
   const late = all.length ? mean(all, x => x.late) : 0;
   text('s-tend', all.length < 3 ? (tally.length ? 'A few more to see a habit' : 'No attempts yet') : Math.abs(late) < 5 ? 'No habit: early as often as late' : `${Math.abs(late).toFixed(0)} ms ${late > 0 ? 'late' : 'early'} on average`);
 }
@@ -165,7 +188,7 @@ function miniRadio(shown) {
 const arrows = document.querySelectorAll('[data-key]'), touchOnly = matchMedia('(hover:none) and (pointer:coarse)');
 function showKeys(shown) { for (const k of arrows) k.classList.toggle('down', shown ? shown.keys.includes(k.dataset.key) : input.keys.has(k.dataset.key)); }
 
-let lastFrame = 0, ail = 0;
+let lastFrame = 0;
 function frame(ms) {
   requestAnimationFrame(frame); $('stick').classList.toggle('spare', input.ready && !demo);
   const now = performance.now() / 1000, dt = Math.min(0.1, (ms - lastFrame) / 1000); lastFrame = ms;
@@ -174,26 +197,23 @@ function frame(ms) {
   if (now - simT > 0.25) simT = now - 0.02; // the tab was away
   while (simT + STEP <= now) {
     simT += STEP;
-    if (setup > 0) { setup -= STEP; went += speed * STEP; input.at(simT); continue; } // the stick does nothing yet
-    if (past) { input.at(simT); continue; } // nor while you watch
-    const p = pitchOf(call.line), low = p < 0 && place(call.line, went).alt <= BOX.floor;
-    travel(p, low || doneAt !== null);
-    const hand = input.at(simT);
-    ail = demo ? demo.next() : hand;
-    if (s.bumps) gust += (-gust / 0.35) * STEP + s.bumps * 70 * Math.sqrt(STEP) * (Math.random() + Math.random() + Math.random() - 1.5) * 2;
-    plane.step(ail, gust);
-    if (doneAt === null) samples.push({ t: simT, a: plane.angle, p: plane.p, ail: plane.ail, went, speed, keys: [...input.keys] });
+    const { key, stick } = input.at(simT);
+    if (setup > 0) { setup -= STEP; went += speed * STEP; ready.step(key, stick); continue; } // the stick does nothing yet
+    if (past) continue; // nor while you watch
+    flight ||= new Flight(s, call, { hand: ready.hand }); plane = flight.plane; flight.set(s);
+    const x = flight.step(key, stick, doneAt !== null, demo ? demo.next() : null); ({ went, speed } = flight);
+    if (doneAt === null) samples.push({ t: simT, ...x });
   }
   const cue = sunk ? 'Too low, restarting' : setup > 0 ? 'Get ready' : doneAt === null && samples.length < 0.7 / STEP && result?.state !== 'rolling' ? 'Go!' : '';
-  const over = doneAt !== null && !sunk; $('after').hidden = !over; if (over) text('same', demo ? 'Fly this figure' : 'Refly this figure');
+  const over = doneAt !== null && !sunk; $('after').hidden = !over; if (over) text('same', shared ? 'Try it yourself' : demo ? 'Fly this figure' : 'Refly this figure');
   text('cue', cue); $('cue').hidden = !cue; $('cue').classList.toggle('go', cue === 'Go!');
   if (setup > 0) text('hint', '');
   if (doneAt === null && samples.length) {
     result = judge(samples, stops, { rate: s.rate, goal: s.goal, steady: s.steady });
     if (result.state === 'ready' && samples.length > 960) samples.splice(0, samples.length - 480);
-    if (!demo && result.state !== 'done' && pitchOf(call.line) < 0 && place(call.line, went).alt <= BOX.floor) {
-      result = { ...result, state: 'done', wrong: 'Too low', marks: [], score: null }; sunk = doneAt = now;
-      tally.push({ stops: result.stops, all: stops.length, good: result.stops.filter(x => x.onGoal && x.held).length, mark: null, wrong: true }); showTally();
+    if (!demo && result.state !== 'done' && tooLow(pitchOf(call.line), went)) {
+      result = { ...result, state: 'done', wrong: 'Too low', marks: [], lost: null }; sunk = doneAt = now;
+      if (!practice()) tally.push({ stops: result.stops, all: stops.length, good: result.stops.filter(x => x.onGoal && x.held).length, wrong: true }); showTally();
     }
     showStops(); if (result.state === 'done' && !sunk) finish(now);
     text('hint', demo ? 'Watch: this is the perfect one' : result.state === 'ready' && input.pad && !input.ready ? 'Radio found but not set up. Click the little radio to set it up' : result.state === 'ready' && !input.ready ? (touchOnly.matches ? 'Hold the left or right side of the screen to roll' : 'Hold ← or → to roll') : '');
@@ -204,7 +224,7 @@ function frame(ms) {
   } else if (doneAt !== null) {
     const hold = !s.auto || !$('settings').hidden || $('result').matches(':hover') || (demo && doneAt === null);
     if (hold) doneAt = Math.max(doneAt, now - 0.01);
-    const left = 1 - (now - doneAt) / WAIT, centred = Math.abs(input.at(simT)) < 0.05; $('wait').style.transform = `scaleX(${hold ? 0 : Math.max(0, left)})`;
+    const left = 1 - (now - doneAt) / WAIT, centred = Math.abs(plane.ail) < 0.05; $('wait').style.transform = `scaleX(${hold ? 0 : Math.max(0, left)})`;
     $('hint').hidden = false;
     text('hint', !s.auto ? (demo || touchOnly.matches ? '' : 'V to watch it') : hold ? 'Paused. Move the mouse off the result to go on' : left <= 0 && !centred ? 'Center the stick to go again' : `Reflying in ${Math.max(1, Math.ceil(left * WAIT))}`);
     if (left <= 0 && centred && !leaving) leave(again, 350); // round and round until Space calls a new one
@@ -214,18 +234,7 @@ function frame(ms) {
   world.draw({ ...place(call.line, seen.went), roll: base + seen.a, aileron: seen.ail, look, dt, insets, judge: judgeBox });
 }
 
-/** The aerobatic box: a 1 km cube, its floor 200 m above the ground. */
-const BOX = { floor: 200, size: 1000 }, KNOT = 0.514444, TOP = 2500 * 0.3048, LEVEL = 88, WAIT = 3, SETUP = 1.5; // WAIT: seconds the result stays up. SETUP: seconds to read a new roll before it starts
-const climb = p => BOX.size / Math.sin(p * Math.PI / 180); // metres along the line, floor to top of the box
-const entry = p => (p > 0 ? 160 : p < 0 ? 100 : LEVEL / KNOT) * KNOT;
-/** One STEP along the line. Climbs start at 160 knots and slow all the way, never leaving the box.
- *  Descents start at 100 knots and speed up, until the roll is over or the box floor is behind. */
-function travel(p, over) {
-  if (p > 0) speed *= Math.exp(-STEP * entry(p) / climb(p));
-  else if (p < 0 && over) speed = Math.min(speed, Math.max(0, TOP + went * Math.sin(p * Math.PI / 180) - 50) / 1.8); // keeps moving, never reaches the ground
-  else if (p < 0) speed += 9.81 * Math.sin(-p * Math.PI / 180) * (1 - (speed / 130) ** 2) * STEP;
-  went += speed * STEP;
-}
+const WAIT = 3, SETUP = 1.5; // WAIT: seconds the result stays up. SETUP: seconds to read a new roll before it starts
 /** Where the airplane is after d metres on a line. */
 function place(line, d) {
   const pitch = pitchOf(line), p = pitch * Math.PI / 180;
@@ -300,7 +309,7 @@ function buildSettings() {
     choices('Opposite rolls', [['none', 'No opposite rolls'], ['some', 'Some opposite'], ['all', 'Always opposite']], 'combos', false, redo),
     choices('Which rolls are allowed', [['figures', 'Real figures, from the team guide'], ['unlimited', 'Unlimited contest rules'], ['catalog', 'Anything in the catalog']], 'rules', false, () => { redo(); f.querySelector('.rolls').replaceWith(rollTable()); }), one, oneSay,
     h('Start of the line'), choices('Start', [['upright', 'Start upright'], ['inverted', 'Inverted'], ['mix', 'Either']], 'start', false, () => next()), p('For level and 45 lines. Dashed red on the card means inverted.'),
-    h('Goal'), slide('Stop within', 'goal', [1, 10, 0.5], v => `${v}°`), slide('Then stay within', 'steady', [1, 10, 0.5], v => `${v}°`), check('Replay each try, over and over, until you go on', 'replay'), check('Refly by itself after 3 seconds', 'auto'),
+    h('Goal'), slide('Stop within', 'goal', [2.5, 10, 0.5], v => `${v}°`), slide('Then stay within', 'steady', [2.5, 10, 0.5], v => `${v}°`), check('Snap to the point when you let go near it', 'snap', showSnap), check('Replay each try, over and over, until you go on', 'replay'), check('Refly by itself after 3 seconds', 'auto'),
     h('Ground and sky'), check('Section lines', 'sections'), check('Aerobatic box markers and axes', 'axes'), check('Lines in the sky: horizon, 45° and both axes', 'skyLines'),
     slide('Hills', 'hills', [0, 1, 0.05], pct), slide('Uneven ground', 'rough', [0, 1, 0.05], pct), slide('Sun glare', 'glare', [0, 1, 0.05], pct), slide('Sun height', 'sunHeight', [3, 60, 1], v => `${v}°`), slide('Sun direction', 'sunSide', [-180, 180, 5], v => (v ? `${Math.abs(v)}° ${v > 0 ? 'right' : 'left'}` : 'dead ahead')), slide('Clouds', 'clouds', [0, 1, 0.05], pct), slide('Bumpy air', 'bumps', [0, 1, 0.05], pct),
     h('Your seat'), slide('Eye height above the roll axis', 'eye', [1, 4, 1 / 12], v => `${Math.floor(Math.round(v * 12) / 12)} ft ${Math.round(v * 12) % 12} in`), slide('Cowling height: degrees below straight ahead', 'nose', [3, 14, 0.5], v => `${v}°`), slide('Width of view', 'fov', [40, 90, 1], v => `${v}°`), check('Side windows, for the corner of your eye', 'sides', layoutSides), check("The judges' view of your airplane", 'judge', layoutSides), check('Sound', 'sound', () => sound.set(s.sound)),
@@ -308,17 +317,23 @@ function buildSettings() {
 }
 function toggle(open = $('settings').hidden) { if (open) buildSettings(); $('settings').hidden = !open; $('open').setAttribute('aria-expanded', open); (open ? $('close') : $('open')).focus({ preventScroll: true }); if (!open) document.activeElement.blur(); }
 
-/** Back to the start screen, to pick another airplane or stop. The score is kept. */
+/** Back to the start screen, to pick another airplane or stop. The totals are kept. */
 function menu() {
   if (!flying) return;
-  clearTimeout(leaving); leaving = 0; $('cut').className = ''; stopFilm(); sunk = 0; flying = false; went = 0; gust = 0; world.turn = 0;
+  if (shared) { shared = false; bake(); }
+  clearTimeout(leaving); leaving = 0; $('cut').className = ''; stopFilm(); sunk = 0; flying = false; went = 0; world.face('forward');
   $('settings').hidden = true; $('open').setAttribute('aria-expanded', false); $('result').hidden = true; layoutSides();
   $('planes').replaceChildren(planePicker()); $('start').hidden = false; document.body.classList.add('starting'); sound.rest(); document.activeElement.blur();
 }
-function fly() { flying = true; document.body.classList.remove('starting'); $('start').hidden = true; sound.start(); document.activeElement.blur(); next(); }
+const takeSeat = () => { flying = true; document.body.classList.remove('starting'); $('start').hidden = true; };
+function fly() { takeSeat(); sound.start(); document.activeElement.blur(); next(); }
 $('go').onclick = fly; $('open').onclick = () => toggle(); $('close').onclick = () => toggle(false);
 for (const [id, f] of [['next', next], ['again', again], ['after-new', next], ['after-same', again], ['show', showMe]]) $(id).onclick = e => { leave(f); e.currentTarget.blur(); };
+$('share').onclick = e => { share(); e.currentTarget.blur(); };
+$('small-ok').onclick = () => { $('small').hidden = true; };
 $('rewatch').onclick = e => { watch(); e.currentTarget.blur(); };
+const showSnap = () => { $('snap').setAttribute('aria-pressed', s.snap); text('snap-say', s.snap ? 'Snap on' : 'Snap off'); }, toggleSnap = () => { change('snap', !s.snap); showSnap(); if (!$('settings').hidden) buildSettings(); }; showSnap();
+$('snap').onclick = e => { toggleSnap(); e.currentTarget.blur(); };
 $('menu').onclick = menu; $('views').onclick = e => { hideViews(); e.currentTarget.blur(); };
 $('reset').onclick = e => { tally = []; showTally(); e.currentTarget.blur(); };
 for (const r of document.querySelectorAll('#look input')) r.onchange = () => { setLook(r.value); r.blur(); };
@@ -327,14 +342,15 @@ addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
   if (e.code === 'Escape') { e.preventDefault(); if (!$('settings').hidden) toggle(false); else menu(); return; }
   if (!flying && e.target.tagName === 'INPUT' && (e.code === 'Enter' || (e.code === 'Space' && e.target.checked))) { e.preventDefault(); fly(); return; } // an airplane was just picked
-  if (/INPUT|SELECT|BUTTON|^A$/.test(e.target.tagName)) return;
+  if (/INPUT|SELECT|BUTTON|SUMMARY|^A$/.test(e.target.tagName)) return;
   if (!flying) { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); fly(); } return; }
-  const act = { Space: () => leave(next), Enter: () => leave(again), KeyN: () => leave(next), KeyR: () => leave(again), KeyV: watch, KeyH: hideViews, KeyD: () => leave(showMe), KeyS: () => toggle(), KeyM: () => { change('sound', !s.sound); sound.set(s.sound); }, Digit1: () => setLook('left'), Digit2: () => setLook('forward'), Digit3: () => setLook('right') }[e.code];
+  const act = { Space: () => leave(next), Enter: () => leave(again), KeyN: () => leave(next), KeyR: () => leave(again), KeyV: watch, KeyH: hideViews, KeyP: toggleSnap, KeyD: () => leave(showMe), KeyS: () => toggle(), KeyM: () => { change('sound', !s.sound); sound.set(s.sound); }, Digit1: () => setLook('left'), Digit2: () => setLook('forward'), Digit3: () => setLook('right') }[e.code];
   if (act) { e.preventDefault(); act(); }
 });
 const view = $('view');
 view.onpointerdown = e => { if (e.pointerType === 'touch') { view.setPointerCapture(e.pointerId); input.setTouch(e.clientX < innerWidth / 2 ? -1 : 1); } };
 view.onpointerup = view.onpointercancel = e => { if (e.pointerType === 'touch') input.setTouch(0); };
 $('planes').append(planePicker()); document.body.classList.add('starting');
+if (sent) { show(sent.fly); addEventListener('pointerdown', () => sound.start(), { once: true }); addEventListener('keydown', () => sound.start(), { once: true }); } // a browser is silent until you touch the page
 requestAnimationFrame(frame);
 Object.assign(window, { rollSim: { world, get state() { return { call, result, tally, look, updates: input.updates }; }, set(text, line, inverted = false) { call = { line, rolls: parse(text), inverted }; begin(); } } });

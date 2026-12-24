@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Flight, pack, unpack } from '../src/flight.js';
+import { FLYABLE } from '../src/figures.js';
+import { parse, stopsFor } from '../src/rolls.js';
+import { judge } from '../src/judge.js';
+import { clean, toReplay, fromReplay, DEFAULTS } from '../src/settings.js';
+
+/** moves: [steps, key, stick] */
+function fly(settings, call, moves) {
+  const f = new Flight(settings, call), samples = []; let t = 0;
+  for (const [n, key, stick = 0] of moves) for (let i = 0; i < n; i++) samples.push({ t: t++ / 480, ...f.step(key, typeof stick === 'function' ? stick(i) : stick) });
+  return { f, samples };
+}
+const marks = (samples, call, s) => { const r = judge(samples, stopsFor(call.rolls), s); return { lost: r.lost, wrong: r.wrong, stops: r.stops.map(x => +x.error.toFixed(3)) }; };
+
+test('a try comes back from its link exactly, by key or radio, in bumps or snapping', () => {
+  const radio = i => Math.round(Math.min(1, Math.floor(i / 15) * 15 / 24) * 500) / 500;
+  for (const extra of [{}, { snap: true }, { bumps: .5 }, { snap: true, bumps: 1 }]) for (const [line, inverted] of [['level', false], ['up', false], ['down', false], ['down45', true]]) {
+    const s = clean({ ...DEFAULTS, plane: 'edge', rate: 400, ...extra }), call = { line, inverted, rolls: parse('2x4, 1/2') };
+    for (const moves of [[[700, 0], [100, 1], [240, 0], [98, 1], [200, 0], [205, -1], [500, 0]], [[333, 0], [110, 0, radio], [240, 0], [110, 0, radio], [200, 0], [215, 0, i => -radio(i)], [500, 0]]]) {
+      const { f, samples } = fly(s, call, moves), link = toReplay(s, pack(f), 'https://example.com/'), back = fromReplay(new URL(link).hash, DEFAULTS), got = unpack(back.fly, back.s);
+      assert.ok(Math.abs(got.samples.at(-1).a - samples.at(-1).a) < 1e-6, `${line} ${JSON.stringify(extra)}`); assert.ok(Math.abs(got.samples.at(-1).went - samples.at(-1).went) < 1);
+      assert.deepEqual(marks(got.samples, call, s), marks(samples, call, s)); assert.ok(link.length < 1500, `${link.length}`); assert.equal(got.call.inverted, inverted);
+    }
+  }
+});
+test('waiting before the first move is left out, and the figure comes along', () => {
+  const call = FLYABLE.find(c => c.line === 'level'), { f } = fly(DEFAULTS, call, [[20000, 0], [100, 1], [500, 0]]);
+  assert.equal(f.record.n, 600); assert.equal(unpack(pack(f), DEFAULTS).call.figure.title, call.figure.title);
+});
+test('what you do after the try is not part of it', () => {
+  const { f } = fly(DEFAULTS, { line: 'level', rolls: parse('1/4') }, [[100, 1], [500, 0]]), was = pack(f);
+  for (let i = 0; i < 300; i++) f.step(1, 0, true); f.set({ snap: true, bumps: 0 }); assert.equal(pack(f), was);
+});
+test('changing a setting in the middle of a roll cannot be shared', () => {
+  const { f } = fly(DEFAULTS, { line: 'level', rolls: parse('1/4') }, [[100, 1]]); assert.ok(pack(f)); f.set({ snap: true, bumps: 0 }); assert.equal(pack(f), null);
+});
+test('a broken link is not flown, and your own settings stay', () => {
+  for (const bad of ['', '1', 'x.y', '1.level.u.1..0.0.0.0.zzzzzzz', '1.level.u.9x9..0.0.0.0.9', '1.sideways.u.1..0.0.0.0.9', '1.level.u.1..0.0.0.0.9.!*r', '1.level.u.<b>..0.0.0.0.9', '2.level.u.1..0.0.0.0.9']) assert.equal(unpack(bad, DEFAULTS), null, bad);
+  const got = fromReplay('#plane=edge&rate=400&fly=x', clean({ eye: 2, clouds: 1 })); assert.equal(got.s.eye, 2); assert.equal(got.s.clouds, 1); assert.equal(got.s.rate, 400);
+  assert.equal(fromReplay('#plane=edge', DEFAULTS), null);
+});

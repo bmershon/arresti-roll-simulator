@@ -27,11 +27,11 @@ test('same way and opposite turn the way they say', () => {
   assert.equal(callText(['9.9.3.6', '+9.4.3.2'].map(fromCode)), 'flick 1 1/2, same way 2x4');
 });
 
-test('the demonstration scores ten on every call from a real figure', () => {
+test('the demonstration loses nothing on any call from a real figure', () => {
   for (const c of new Map(FLYABLE.map(c => [callText(c.rolls), c])).values()) {
     const stops = stopsFor(c.rolls), r = new Roller(420, 0.064), d = new Demo(stops, 420), s = [];
     for (let i = 0; i < 480 * 14; i++) { r.step(d.next()); s.push({ t: i * STEP, a: r.angle, p: r.p }); }
-    const j = judge(s, stops, { rate: 420 }); assert.equal(j.score, 10, `${callText(c.rolls)}: ${j.wrong} ${JSON.stringify(j.marks)}`);
+    const j = judge(s, stops, { rate: 420 }); assert.equal(j.lost, 0, `${callText(c.rolls)}: ${j.wrong} ${JSON.stringify(j.marks)}`);
     assert.match(symbol(c.line, c.rolls), /^<svg/); assert.match(ghost(c.figure), /class="lit"/);
   }
 });

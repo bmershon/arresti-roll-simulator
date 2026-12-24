@@ -17,8 +17,8 @@
 <button class="side" id="side-left" hidden><span></span></button>
 <button class="side" id="side-right" hidden><span></span></button>
 
-<div class="over" id="over-left" aria-hidden="true" hidden><span>Over left shoulder</span></div>
-<div class="over" id="over-right" aria-hidden="true" hidden><span>Over right shoulder</span></div>
+<button class="over" id="over-left" hidden><span>Over left shoulder</span></button>
+<button class="over" id="over-right" hidden><span>Over right shoulder</span></button>
 
 <section id="call" aria-live="polite">
   <div id="symbol"></div>
@@ -29,14 +29,14 @@
 <p id="cue" role="status" hidden></p>
 <div id="after" hidden><button id="after-same"><kbd>Enter</kbd> <span id="same">Refly this figure</span></button><button id="after-new"><kbd>Space</kbd> New figure</button></div>
 
-<section id="score" aria-label="Score">
-  <h2>Score</h2>
-  <dl><div><dt>On goal</dt><dd id="s-goal">–</dd></div><div><dt>Average miss</dt><dd id="s-miss">–</dd></div><div><dt>Average mark</dt><dd id="s-mark">–</dd></div></dl>
+<section id="score" aria-label="Your stops">
+  <h2>Your stops</h2>
+  <dl><div><dt>On goal</dt><dd id="s-goal">–</dd></div><div><dt>Average miss</dt><dd id="s-miss">–</dd></div></dl>
   <p id="s-tend">No attempts yet</p>
   <button id="reset">Start over</button>
 </section>
 
-<div id="judge" aria-hidden="true" hidden><span>Judges’ view</span></div>
+<button id="judge" hidden><span>Judges’ view</span></button>
 
 <figure id="source" hidden><div id="ghost"></div><figcaption id="from"></figcaption></figure>
 
@@ -57,13 +57,15 @@
     <g class="stk" id="m-left"><line x1="44" y1="52" x2="44" y2="52"/><circle cx="44" cy="52" r="8"/></g><g class="stk" id="m-right"><line x1="126" y1="52" x2="126" y2="52"/><circle cx="126" cy="52" r="8"/></g>
   </svg><span id="m-say"></span></a>
 <div id="stick" aria-hidden="true"><i></i></div>
+<button id="snap" aria-pressed="false" title="Stop on the point when you let go near it"><span id="snap-say">Snap off</span> <kbd>P</kbd></button>
 <div id="keys" aria-hidden="true"><span>Roll</span><kbd class="arrow" data-key="ArrowLeft">←</kbd><kbd class="arrow" data-key="ArrowRight">→</kbd></div>
 <p id="hint" role="status"></p>
 
 <section id="result" hidden aria-label="Result">
   <div id="tape"></div>
-  <div class="mark"><strong id="r-score"></strong><span id="r-say"></span><ul id="r-marks"></ul></div>
+  <div class="mark"><span id="r-say"></span><ul id="r-marks"></ul></div>
   <button id="rewatch" aria-label="Replay from the start" title="Replay from the start">↺ <kbd>V</kbd></button>
+  <button id="share" title="Copy a link that plays this try">Share</button>
   <i id="wait"></i>
 </section>
 
@@ -72,13 +74,15 @@
   <div id="fields"></div>
 </aside>
 
+<aside id="small" aria-label="Screen size"><p><strong>Not designed for phones or tablets.</strong> For the full view and controls, use a computer with a 13 inch screen or larger.</p><button id="small-ok">OK</button></aside>
 <main id="start">
   <h1>Aresti roll simulator</h1>
-  <p>You get a random roll from the Aresti catalog. Fly it from the cockpit with the ailerons, and stop dead on every point.</p>
-  <p class="arrows"><span><kbd class="arrow" data-key="ArrowLeft">←</kbd><kbd class="arrow" data-key="ArrowRight">→</kbd></span> <span><strong>Arrow keys work too.</strong> Hold left or right to roll. No radio needed.</span></p>
+  <p>Fly random Aresti rolls from the cockpit. Stop on every point.</p>
   <p id="radio"></p>
   <div class="row"><button id="go" class="main">Fly</button><a class="button" id="setup" href="setup/">Set up my radio</a></div>
   <div id="planes"></div>
+  <details id="how"><summary>How it works</summary>
+  <p class="arrows"><span><kbd class="arrow" data-key="ArrowLeft">←</kbd><kbd class="arrow" data-key="ArrowRight">→</kbd></span> <span><strong>Arrow keys work too.</strong> Hold left or right to roll. No radio needed.</span></p>
   <ul class="keys">
     <li>On a radio, move the right stick sideways to roll. On a touch screen, hold either side.</li>
     <li>Roll whichever way you like first. An opposite roll goes back the other way.</li>
@@ -86,6 +90,7 @@
     <li>Going down starts at 2,500 ft. Finish before the bottom of the box, 656 ft up.</li>
     <li>Sit still between points and after the last one: any bobble or drift counts.</li>
   </ul>
+  </details>
 </main>
 </body>
 </html>

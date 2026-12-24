@@ -25,6 +25,7 @@ Then open http://localhost:8090/ in Chrome. There is nothing to install or build
 | Show me (a perfect one) | D |
 | Look left, ahead, right | 1, 2, 3 |
 | Hide or show the other views | H |
+| Snap to the point, on or off | P |
 | Settings, sound | S, M |
 | Back to the menu, to pick another airplane | Esc |
 
@@ -40,22 +41,28 @@ The *Judges' view* window shows your airplane as the judges see it, seated with 
 
 The ground has a different landmark on each side, so you can count quarter turns going down: a runway on the left, hangars and a wood ahead, a pond on the right and a yellow field behind.
 
-Small windows at the sides stand in for peripheral vision, with a look down over each shoulder below them: both wingtips while you look ahead, or the nose while you look at a wingtip. Looking ahead on level and 45 down lines they turn mostly transparent, so the horizon shows through out to the edges of the screen. Click one to look that way for the current roll; every roll starts looking straight ahead. Turn them off in Settings.
+Small windows at the sides stand in for peripheral vision, with a look down over each shoulder below them: both wingtips while you look ahead, or the nose while you look at a wingtip. Looking ahead on level and 45 down lines they turn mostly transparent, so the horizon shows through out to the edges of the screen. Click any of them, or the judges' view, to make it the main view for the current roll; its window then shows straight ahead, to click back; every roll starts looking straight ahead. Turn them off in Settings.
+
+**Snap to:** with this on, the airplane stops exactly on the point if you let go near it, or if it would have stopped near it by itself. Near is 20° for every airplane. Use it to practice which way and how far, without the exact timing of a key. A late release stops and comes straight back. It only snaps to the points of the roll on the card, and further off it stops where it would have anyway. Rolls flown with it on are practice: they stay out of your totals. The replay still says how early or late you let go. It starts off, and a link carries it.
 
 **Radio:** a Spektrum NX radio in game controller mode works as soon as you plug it in and move a stick. Any other USB radio or joystick needs *Set up my radio* once. The little radio at the top shows your sticks moving; click it for setup. Switches can call the next roll, repeat one, or turn your head. If you already set up a radio in [rc-simulator-web](https://github.com/bmershon/rc-simulator-web), paste its report instead.
 
 **Your airplane:** pick one or set the roll rate yourself. *Copy a link to these settings* gives teammates the same airplane, rolls and scenery. The page's address always holds those settings too, so you can bookmark a setup or copy the address. Your seat, sound and side windows stay in your own browser.
 
+**Share a try:** *Share*, beside the result, copies a link that plays your roll back to anyone, with your airplane, your hands and your stops. They can then press Enter to try it themselves. The whole flight is in the link; nothing is uploaded.
+
+It is made for a computer with a 13 inch screen or larger. It opens on phones and tablets, with a note saying so.
+
 ## How it judges
 
-From the IAC Contest Rules 2024, sections 28.20 and 28.21:
+There is no mark out of ten. After each roll it lists what a judge would deduct under the [FAI Sporting Code, Section 6 Part 1](https://www.civanews.com/wp-content/uploads/Section6_Part1_v2025_1.pdf) (CIVA, powered aircraft, version 2025-1):
 
-- 1 point for every 5° at each stop, taken in the half-point steps of the IAC judge's quick reference
-- 1 point for each roll rate or pause that does not match the first one in a hesitation roll
-- 1 point each time the rate changes within a roll
-- A missed pause, a wrong direction or an extra roll gets no mark, only the reason
+- 1 point for every 5° at each stop, short or too far, and for drifting off it afterwards
+- 1 point for every change in roll rate, within a roll or from one point to the next
+- ½ point for a small bump at a stop, 1 point for a bigger one
+- A hard zero for a missed pause, a stop in the middle of a roll, an extra roll or the wrong direction
 
-Our own choices, because the rules give no number: errors under 2° are not seen, rates match within 15%, pauses match within 25%, and movement after a stop costs the same as an angle error. "On goal" uses the tolerance you set, separately from the mark.
+Our own choices, because the rules give no number: errors round to the nearest 5°, so under 2.5° costs nothing; rates match within 15%; pauses match within 25%, and one that does not costs 1 point. A bump of 5° counts as small. The brief check between opposite rolls is not judged. "On goal" uses the tolerance you set.
 
 Random rolls follow what an Unlimited Unknown allows on each line, including the limits on opposite rolls. *Anything in the catalog* lifts that.
 
@@ -72,13 +79,14 @@ Random rolls follow what an Unlimited Unknown allows on each line, including the
 | | |
 |---|---|
 | `src/rolls.js` | Catalog, contest rules, random calls |
-| `src/judge.js` | Finds the stops in a recording and marks them |
+| `src/judge.js` | Finds the stops in a recording and what was off about them |
 | `src/symbol.js` | Aresti symbols |
 | `src/model.js` | The airplane from outside, for the judges' view |
 | `src/monoplanes.js` | Shape and paint of the Extras, Panzl, Edge 540, Su-26 and XA42 |
 | `src/pitts.js`, `src/decathlon.js` | The red Pitts S-1S and the Super Decathlon, inside and out |
 | `src/airframe.js` | Wings, bodies and struts those two share |
 | `src/replay.js` | Your last try, played back and explained |
+| `src/flight.js` | One try, step by step, and as text for a link |
 | `src/figures.js` | The lines from the team's figure guide |
 | `src/airplane.js` | Roll response and the demonstration |
 | `src/world.js` | Sky, ground, glare, cockpit |

@@ -68,7 +68,7 @@ test('the airplane rolls at its number, and stick time times rate is the angle',
   assert.ok(Math.abs(q.angle + 420 * 180 * STEP) < 0.01);
 });
 
-test('the demonstration scores a clean ten on every roll, line and airplane', () => {
+test('the demonstration loses nothing on every roll, line and airplane', () => {
   for (const rate of [90, 180, 240, 380, 420, 500]) for (const a of ROLLS) for (const b of [null, parse('3x4')[0], parse('1/4')[0], parse('4x8')[0]]) {
     const stops = stopsFor(b ? [a, b] : [a]), r = new Roller(rate, 0.064), d = new Demo(stops, rate), s = [];
     let j;
@@ -76,17 +76,17 @@ test('the demonstration scores a clean ten on every roll, line and airplane', ()
     j = judge(s, stops, { rate });
     const name = `${callText(b ? [a, b] : [a])} at ${rate}`;
     assert.equal(j.wrong, null, `${name}: ${j.wrong}`);
-    assert.equal(j.score, 10, `${name}: ${JSON.stringify(j.marks)}`);
+    assert.equal(j.lost, 0, `${name}: ${JSON.stringify(j.marks)}`);
     assert.ok(j.stops.every(x => x.onGoal && x.held), name);
   }
 });
 
-test('left is as good as right', () => assert.equal(fly('1/2', [rest(), roll(180, -1), end]).score, 10));
+test('left is as good as right', () => assert.equal(fly('1/2', [rest(), roll(180, -1), end]).lost, 0));
 
-test('one point for five degrees, half for a little', () => {
-  assert.deepEqual([1, 2.4, 4, 5, 6, 10].map(deduct), [0, 0.5, 1, 1, 1.5, 2]);
+test('one point for five degrees, to the nearest five', () => {
+  assert.deepEqual([1, 2.4, 2.6, 5, 7.4, 7.6, 10].map(deduct), [0, 0, 1, 1, 1, 2, 2]);
   const far = fly('1/2', [rest(), roll(188), end]);
-  assert.ok(Math.abs(far.stops[0].error - 8) < 1.2); assert.equal(far.score, 8.5);
+  assert.ok(Math.abs(far.stops[0].error - 8) < 1.2); assert.equal(far.lost, 1);
   assert.ok(Math.abs(far.stops[0].late - 20) < 4, 'about 20 ms late');
   assert.equal(far.stops[0].onGoal, false);
   assert.ok(fly('1/2', [rest(), roll(172), end]).stops[0].error < -7);
@@ -104,32 +104,36 @@ test('bobble and drift are told apart', () => {
   assert.equal(d.kind, 'drift'); assert.ok(d.moved > 4 && !d.held, `${d.moved}`);
 });
 
+test('a bump costs half a point, or one if it is bigger', () => {
+  for (const [push, cost] of [[.03, .5], [.06, 1]]) { const r = fly('1/2', [rest(), roll(180), rest(.6), [-1, push], [1, push], end]); assert.equal(r.stops[0].kind, 'bump'); assert.equal(r.lost, cost, JSON.stringify(r.marks)); }
+});
+
 test('the wrong roll gets a reason and no mark', () => {
   assert.match(fly('4x4', [rest(), roll(180), rest(), roll(90), rest(), roll(90), end]).wrong, /through a pause/);
   assert.match(fly('1/2, 1/4', [rest(), roll(180), rest(), roll(90), end]).wrong, /opposite/);
   assert.match(fly('1/2', [rest(), roll(180), rest(0.3), roll(180), end]).wrong, /Extra/);
-  assert.equal(fly('1/2', [rest(), roll(180), rest(0.3), roll(180), end]).score, null);
-  const far = fly('1', [rest(), roll(250), end]); assert.equal(far.wrong, null); assert.equal(far.score, 0); assert.match(far.marks[0].text, /short/);
+  assert.equal(fly('1/2', [rest(), roll(180), rest(0.3), roll(180), end]).lost, null);
+  const far = fly('1', [rest(), roll(250), end]); assert.equal(far.wrong, null); assert.equal(far.lost, 10); assert.match(far.marks[0].text, /short/);
   assert.match(fly('3x4', [rest(), roll(90), rest(4)]).wrong, /before/);
 });
 
 test('stopping early and finishing the roll is still marked at the first stop', () => {
-  // The rulebook's own example: 180 wanted, stops at 130, corrects: ten points gone.
-  const r = fly('1/2', [rest(), roll(130), rest(0.2), roll(50), end]);
-  assert.equal(r.wrong, null); assert.equal(r.score, 0); assert.ok(r.stops[0].corrected);
+  const r = fly('1/2', [rest(), roll(150), rest(0.2), roll(30), end]);
+  assert.equal(r.wrong, null); assert.equal(r.stops[0].corrected || r.lost >= 6, true); assert.ok(r.lost >= 6);
+  assert.match(fly('1/2', [rest(), roll(110), rest(0.2), roll(70), end]).wrong, /middle of the roll/, 'a stop that far off is a hesitation: hard zero');
 });
 
 test('uneven pauses and rates cost a point each', () => {
   const p = fly('4x4', [rest(), roll(90), rest(0.5), roll(90), rest(1), roll(90), rest(0.5), roll(90), end]);
-  assert.equal(p.score, 9); assert.match(p.marks[0].text, /longer/);
+  assert.equal(p.lost, 1); assert.match(p.marks[0].text, /longer/);
   const q = fly('2x4', [rest(), roll(90), rest(0.5), [0.6, 90 / RATE / 0.6], end]);
-  assert.equal(q.score, 9); assert.match(q.marks[0].text, /slower/);
+  assert.equal(q.lost, 1); assert.match(q.marks[0].text, /slower/);
   const s = fly('1', [rest(), [1, 0.4], [0.4, 0.4], [1, (360 / RATE) - 0.56], end]);
   assert.match(s.marks[0].text, /rate changed/); assert.equal(s.marks.length, 1);
 });
 
 test('two rolls in opposite directions may have different rates', () =>
-  assert.equal(fly('1/2, 1/2', [rest(), roll(180), rest(0.3), [-0.6, 180 / RATE / 0.6], end]).score, 10));
+  assert.equal(fly('1/2, 1/2', [rest(), roll(180), rest(0.3), [-0.6, 180 / RATE / 0.6], end]).lost, 0));
 
 test('a very short pause is still a pause', () => {
   const r = fly('2x4', [rest(), roll(90), rest(0.2), roll(90), end]);

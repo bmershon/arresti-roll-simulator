@@ -1,14 +1,26 @@
 // Stick, keyboard and touch. Every aileron change is kept with its time, so the airplane can be
 // flown at 480 steps a second no matter how fast the screen draws.
+import { STEP } from './airplane.js';
 import { applyProfile, loadProfile, starterProfile, readRoles, findPad } from './radio.js';
 
 const KEY_TRAVEL = 0.05; // seconds for a key to move the stick from centre to full
+
+/** Turns keys and stick into aileron. A key moves the stick at KEY_TRAVEL; whichever asks for more wins. */
+export class Hands {
+  constructor(hand = 0) { this.hand = hand; this.key = false; }
+  /** One STEP: aileron, right positive. */
+  step(want, stick) {
+    this.hand += Math.max(-STEP / KEY_TRAVEL, Math.min(STEP / KEY_TRAVEL, want - this.hand)); if (Math.abs(this.hand) < 1e-9) this.hand = 0;
+    this.key = want ? true : Math.abs(stick) > Math.abs(this.hand) || (!this.hand && this.key === null) ? null : false; // held, let go, or null while the radio flies
+    return Math.abs(this.hand) > Math.abs(stick) ? this.hand : stick;
+  }
+}
 
 export class Input {
   /** on: { next, again, look(where) } called when a radio switch is flipped */
   constructor(on) {
     this.on = on; this.pad = null; this.profile = null; this.was = {}; this.stick = 0; this.gaps = []; this.stamp = 0; this.queue = [];
-    this.keys = new Set(); this.touch = 0; this.hand = 0; this.t = 0;
+    this.keys = new Set(); this.touch = 0;
     const key = (e, down) => {
       if (e.code !== 'ArrowLeft' && e.code !== 'ArrowRight') return;
       if (down && (e.metaKey || e.ctrlKey || e.altKey || /INPUT|SELECT/.test(e.target.tagName))) return;
@@ -54,12 +66,10 @@ export class Input {
     }
   }
 
-  /** Aileron at time t (seconds, never going backwards), right positive. */
+  /** What the hands are doing at time t (seconds, never going backwards): key from the arrow keys or touch, stick from the radio. */
   at(t) {
     while (this.queue.length && this.queue[0].t <= t) { const e = this.queue.shift(); if ('stick' in e) this.radio = e.stick; else this.want = e.v; }
-    const w = this.want || 0, most = Math.max(0, t - this.t) / KEY_TRAVEL; this.t = t;
-    this.hand += Math.max(-most, Math.min(most, w - this.hand));
-    const s = this.ready ? this.radio || 0 : 0;
-    return Math.abs(this.hand) > Math.abs(s) ? this.hand : s;
+    const v = this.ready ? Math.round((this.radio || 0) * 500) / 500 : 0; // in steps a link can carry
+    return { key: this.want || 0, stick: Math.abs(v) < 0.015 ? 0 : v };
   }
 }
