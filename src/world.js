@@ -7,9 +7,9 @@ import { buildModel } from './model.js';
 THREE.ColorManagement.enabled = false; // colours are picked by eye, as shown
 const MILE = 1609.344, WRAP = 16 * MILE, DEG = Math.PI / 180;
 export const TURN = { left: 67, forward: 0, right: -67 }; // degrees to the left: how far a pilot's head turns
-const INSET_FOV = 66;
+const INSET_FOV = 66, SEAT = 19 / 12 * .3048;
 /** Leaning to the side to look down behind the wing: degrees to the left, degrees down, metres to the right. */
-const OVER = { 'over-left': [99, 41, -.5], 'over-right': [-99, 41, .5] };
+const OVER = { 'over-left': [106, 41, -.5], 'over-right': [-106, 41, .5] };
 /** The chief judge's eye: seated, 3 ft up, level with the middle of the box and back from its edge. The
  *  airplane flies past from left to right. */
 const JUDGE = { back: 200, eye: 3 * .3048 }, BOX_HALF = 500;
@@ -228,8 +228,8 @@ export class World {
     u.uSun.value.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); this.sun.position.copy(u.uSun.value); this.showSun.position.copy(u.uSun.value);
     if (this.model) this.show.remove(this.model.group); this.model = this.models[s.plane] ||= buildModel(s.plane); this.show.add(this.model.group);
     this.eye = s.eye * .3048; this.fov = s.fov;
-    // The nose goes with your seat: the far edge of the cowling sits s.nose degrees below straight ahead.
-    this.cockpit.front.position.y = this.eye - 2.66 * Math.tan(s.nose * DEG) - .56;
+    // The airplane stays put whatever your height. From 1 ft 7 in up, the far edge of the cowling sits s.nose degrees below straight ahead.
+    this.cockpit.front.position.y = SEAT - 2.66 * Math.tan(s.nose * DEG) - .56;
   }
 
   /** pitch and roll in degrees; look: 'left' | 'forward' | 'right'; along and alt in metres.

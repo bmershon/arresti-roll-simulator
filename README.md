@@ -21,7 +21,7 @@ Then open http://localhost:8090/ in Chrome. There is nothing to install or build
 | Roll | Right stick sideways, left and right arrow keys, or hold either side of a touch screen |
 | New roll | Space |
 | Refly this roll | Enter or R |
-| Watch your last try again | V |
+| Watch your last try again, as often as you like | V |
 | Show me (a perfect one) | D |
 | Look left, ahead, right | 1, 2, 3 |
 | Settings, sound | S, M |
@@ -30,7 +30,7 @@ After each try you watch it again in real time, with your stick or keys moving j
 
 The rolls come from real figures: the lines of the 151 unknown figures in the USA Advanced Team 2027 Pilot Figure Guide, so you only practice combinations that were proposed for that kind of line. Each starts upright or inverted as the figure does, and Settings can limit you to one or the other. Lines with a flick are skipped until the simulator can fly one. The card shows only your roll, dashed red where you are inverted; the whole figure is ghosted beside the judges' view, with your line lit up. The drawings are cropped from the team's guide into `figures/`, which is not in git; without them that panel is hidden. Settings has a table to choose which kinds of rolls you get on each line, and can switch to random contest rolls instead.
 
-You get 1.5 seconds to read each roll, then it is time to go. The same roll repeats until you ask for a new one.
+You get 1.5 seconds to read each roll, then it is time to go. Afterwards it waits: watch the replay as often as you like, then refly the same roll or go on to the next figure. Settings can make it refly by itself.
 
 You fly in a 1 km aerobatic box with its floor 200 m (656 ft) above the ground, marked by white corners, side Ts and a center cross. The markers are drawn five times real size so a screen can show them. Vertical climbs start at 160 knots and slow down. Descents start at 2,500 ft: finish before the floor, or it says you are too low and restarts.
 
@@ -51,7 +51,7 @@ From the IAC Contest Rules 2024, sections 28.20 and 28.21:
 - 1 point for every 5° at each stop, taken in the half-point steps of the IAC judge's quick reference
 - 1 point for each roll rate or pause that does not match the first one in a hesitation roll
 - 1 point each time the rate changes within a roll
-- Hard zero for a missed pause, a wrong direction, or 90° of error
+- A missed pause, a wrong direction or an extra roll gets no mark, only the reason
 
 Our own choices, because the rules give no number: errors under 2° are not seen, rates match within 15%, pauses match within 25%, and movement after a stop costs the same as an angle error. "On goal" uses the tolerance you set, separately from the mark.
 

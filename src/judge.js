@@ -2,8 +2,9 @@
 //
 // From the IAC Contest Rules 2024: one point per 5 degrees at every stop (28.20.2, 28.21.2), taken
 // here in the half-point steps of the IAC judge's quick reference; one point for every roll rate and
-// every pause that does not match the first (28.21.3, 28.21.4); a pause that is not seen, or an error
-// of 90 degrees, is a hard zero. "Match" has no number in the rules: RATE_OFF and PAUSE_OFF are ours.
+// every pause that does not match the first (28.21.3, 28.21.4). There are no hard zeros here: a roll
+// that is not the one called gets no mark, only the reason. "Match" has no number in the rules:
+// RATE_OFF and PAUSE_OFF are ours.
 // Movement during a pause is marked like an angle error, which is also ours.
 const SEEN = 2;          // degrees a judge would start to notice
 const RATE_OFF = 0.15;   // roll rates more than 15% apart do not match
@@ -51,7 +52,7 @@ export function motions(s, rate) {
 /** samples: [{ t seconds, a degrees rolled right, p degrees a second }], stops from stopsFor(). */
 export function judge(samples, stops, { rate, goal = 3, steady = 2 }) {
   const s = samples, moves = s.length ? motions(s, rate) : [], end = s.at(-1);
-  const r = { state: 'ready', stops: [], zero: null, marks: [], score: null, side: 0 };
+  const r = { state: 'ready', stops: [], wrong: null, marks: [], score: null, side: 0 };
   const least = Math.min(40, 0.45 * Math.min(...stops.map(x => x.size)));
   let last = null, rolling = false;
 
@@ -66,13 +67,12 @@ export function judge(samples, stops, { rate, goal = 3, steady = 2 }) {
       const nearLast = Math.abs(at - last.at), nearThis = want ? Math.abs(at - want.at) : Infinity;
       if (nearLast < nearThis && nearLast < 45) { last.corrected = true; continue; }
     }
-    if (!want) { r.zero = 'Extra roll after the last stop'; break; }
-    if (dir !== want.dir) { r.zero = want.group && stops[k - 1].group !== want.group ? `The second roll has to go the ${stops[k - 1].dir === want.dir ? 'same' : 'opposite'} way` : 'Rolled the wrong way'; break; }
+    if (!want) { r.wrong = 'Extra roll after the last stop'; break; }
+    if (dir !== want.dir) { r.wrong = want.group && stops[k - 1].group !== want.group ? `The second roll has to go the ${stops[k - 1].dir === want.dir ? 'same' : 'opposite'} way` : 'Rolled the wrong way'; break; }
     const error = (at - want.at) * want.dir, next = stops[k + 1]; // positive: rolled too far
     last = { ...want, error, i0: m.i0, i1: m.i1, t0: s[m.i0].t, t1: s[m.i1].t, peak: m.peak, slowed: m.slowed, until: null, corrected: false };
     r.stops.push(last);
-    if (next && next.dir === want.dir && error > want.size / 2) { r.zero = 'Rolled through a pause'; break; }
-    if (Math.abs(error) >= 90) { r.zero = error > 0 ? 'More than 90° too far' : 'Stopped more than 90° short'; break; }
+    if (next && next.dir === want.dir && error > want.size / 2) { r.wrong = 'Rolled through a pause'; break; }
   }
 
   for (const [i, x] of r.stops.entries()) {
@@ -92,9 +92,9 @@ export function judge(samples, stops, { rate, goal = 3, steady = 2 }) {
   }
 
   const lastStop = r.stops.at(-1), all = r.stops.length === stops.length;
-  if (r.zero) r.state = 'done';
+  if (r.wrong) r.state = 'done';
   else if (all && !rolling && end.t - lastStop.t1 >= HOLD) r.state = 'done';
-  else if (lastStop && !all && !rolling && end.t - lastStop.t1 > 3) { r.state = 'done'; r.zero = 'Stopped before the roll was finished'; }
+  else if (lastStop && !all && !rolling && end.t - lastStop.t1 > 3) { r.state = 'done'; r.wrong = 'Stopped before the roll was finished'; }
   else if (r.stops.length || rolling) r.state = 'rolling';
   if (r.state === 'done') mark(r);
   return r;
@@ -102,7 +102,7 @@ export function judge(samples, stops, { rate, goal = 3, steady = 2 }) {
 
 function mark(r) {
   const add = (points, text) => { if (points) r.marks.push({ points, text }); };
-  if (r.zero) { r.score = 0; return; }
+  if (r.wrong) return; // not the roll that was called: say so, give no mark
   r.stops.forEach((x, i) => {
     const n = r.stops.length > 1 ? `Stop ${i + 1}: ` : '';
     add(deduct(Math.abs(x.error)), `${n}${Math.abs(x.error).toFixed(0)}° ${x.error > 0 ? 'too far' : 'short'}`);

@@ -6,11 +6,11 @@ const KEY = 'aresti-roll.settings.v1';
 export const DEFAULTS = {
   plane: '330sc', rate: 420, lag: 0.064, goal: 3, steady: 2,
   on: pairs(Object.keys(LINES), Object.keys(KINDS)), combos: 'some', rules: 'figures', one: '',
-  start: 'mix', auto: true, sound: true, sides: true, judge: true, replay: true,
+  start: 'mix', auto: false, sound: true, sides: true, judge: true, replay: true,
   sections: true, axes: true, skyLines: false, hills: 0.25, rough: 0.2, glare: 0.3, sunHeight: 40, sunSide: 90, clouds: 0.45, bumps: 0,
-  eye: 19 / 12, nose: 7, fov: 68,
+  eye: 17 / 12, nose: 7, fov: 68,
 };
-const RANGE = { rate: [90, 500], lag: [0.03, 0.2], goal: [1, 10], steady: [1, 10], hills: [0, 1], rough: [0, 1], glare: [0, 1], sunHeight: [3, 60], sunSide: [-180, 180], clouds: [0, 1], bumps: [0, 1], eye: [1.25, 4], nose: [3, 14], fov: [40, 90] };
+const RANGE = { rate: [90, 500], lag: [0.03, 0.2], goal: [1, 10], steady: [1, 10], hills: [0, 1], rough: [0, 1], glare: [0, 1], sunHeight: [3, 60], sunSide: [-180, 180], clouds: [0, 1], bumps: [0, 1], eye: [1, 4], nose: [3, 14], fov: [40, 90] };
 const ONEOF = { plane: AIRPLANES.map(a => a.id), combos: ['none', 'some', 'all'], rules: ['figures', 'unlimited', 'catalog'], start: ['upright', 'inverted', 'mix'] };
 const LISTS = { on: DEFAULTS.on };
 /** Older links and saves had one list of lines and one of kinds. */
@@ -45,6 +45,6 @@ export function fromLink(hash, own) {
   if (!q.has('on') && Object.keys(OLD).some(k => q.has(k))) raw.on = fromOld({ lines: q.get('lines')?.split(','), kinds: q.get('kinds')?.split(',') });
   return clean(raw);
 }
-export function load() { try { const raw = JSON.parse(localStorage.getItem(KEY)); if (!(raw?.seat >= 2)) { delete raw?.nose; delete raw?.fov; } if (!(raw?.seat >= 7)) for (const k of ['eye', 'plane', 'rate']) delete raw?.[k]; if (!(raw?.seat >= 11)) delete raw?.eye; if (!(raw?.seat >= 13)) delete raw?.start; if (!(raw?.seat >= 12)) { delete raw?.sunHeight; delete raw?.sunSide; } if (!(raw?.seat >= 8)) for (const k of ['eye', 'nose', 'kinds', 'rules']) delete raw?.[k]; if (raw?.lag === 0.08) delete raw.lag; return clean(raw); } // old starting values that have since changed
+export function load() { try { const raw = JSON.parse(localStorage.getItem(KEY)); if (!(raw?.seat >= 2)) { delete raw?.nose; delete raw?.fov; } if (!(raw?.seat >= 7)) for (const k of ['eye', 'plane', 'rate']) delete raw?.[k]; if (!(raw?.seat >= 14)) delete raw?.eye; if (!(raw?.seat >= 15)) delete raw?.auto; if (!(raw?.seat >= 13)) delete raw?.start; if (!(raw?.seat >= 12)) { delete raw?.sunHeight; delete raw?.sunSide; } if (!(raw?.seat >= 8)) for (const k of ['eye', 'nose', 'kinds', 'rules']) delete raw?.[k]; if (raw?.lag === 0.08) delete raw.lag; return clean(raw); } // old starting values that have since changed
   catch { return clean({}); } }
-export function save(s) { try { localStorage.setItem(KEY, JSON.stringify({ ...s, seat: 13 })); } catch { /* private window */ } }
+export function save(s) { try { localStorage.setItem(KEY, JSON.stringify({ ...s, seat: 15 })); } catch { /* private window */ } }

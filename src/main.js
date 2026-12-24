@@ -61,7 +61,7 @@ function begin() {
   text('cat', call.rolls.map(r => `${catalogNumber(r, call.line)}${r.flick ? '' : `  K ${kFactor(r, call.line)}`}`).join('   +   '));
   const f = call.figure; $('source').hidden = !f; $('ghost').innerHTML = f ? ghost(f) : ''; text('from', f ? `${f.title}, K ${f.k}` : '');
   for (const i of $('ghost').querySelectorAll('image')) i.onerror = () => { $('source').hidden = true; }; // the drawings may not be there
-  $('dots').replaceChildren(...stops.map((x, i) => el('li', i && stops[i - 1].group !== x.group ? 'apart' : '', `${x.size}°`)));
+  $('dots').classList.toggle('many', stops.length > 5); $('dots').replaceChildren(...stops.map((x, i) => el('li', i && stops[i - 1].group !== x.group ? 'apart' : '', `${x.size}°`)));
   $('result').hidden = true; $('stick').hidden = false; $('hint').hidden = false; syncLook();
   clearTimeout(leaving); leaving = 0; $('result').classList.remove('leaving');
   const cut = $('cut'); cut.className = 'on'; void cut.offsetWidth; cut.className = '';
@@ -92,12 +92,13 @@ const off = e => `${Math.abs(e).toFixed(Math.abs(e) < 9.5 ? 1 : 0)}° ${e > 0 ? 
 function showStops(upTo = result.stops.length) {
   while (shownStops < upTo) {
     const x = result.stops[shownStops], li = $('dots').children[shownStops++];
-    li.classList.add(x.onGoal ? 'good' : 'off'); li.textContent = x.onGoal ? `✓ ${Math.abs(x.error).toFixed(1)}°` : off(x.error); sound.stop(x.onGoal);
+    li.classList.add(x.onGoal ? 'good' : 'off'); li.textContent = stops.length > 5 ? (x.onGoal ? '✓' : `${x.error > 0 ? '+' : '−'}${Math.abs(x.error).toFixed(0)}°`) : x.onGoal ? `✓ ${Math.abs(x.error).toFixed(1)}°` : off(x.error); sound.stop(x.onGoal);
   }
 }
 
 /** The flight just flown, again in real time: { s, parts, from, to, start, i, move }. */
 let film = null, sunk = 0;
+const watch = () => { if (!leaving) replay(performance.now() / 1000); };
 function stopFilm() { film = null; document.body.classList.remove('replaying'); }
 function replay(now, wait = 0) {
   if (doneAt === null || demo || sunk || !samples.length) return;
@@ -117,29 +118,24 @@ function filmed(now) {
   while (film.lit < film.parts.length && film.parts[film.lit].t1 <= t) { film.lit++; showStops(film.lit); }
   film.move(t); const x = samples[film.i];
   if (t >= film.to) { went = x.went; speed = x.speed; plane.angle = x.a; plane.p = x.p; gust = 0; showStops(); stopFilm(); doneAt = now; }
-  return { ...x, text: film ? caption(film.parts, t, result.zero, film.to) : '' };
+  return { ...x, text: film ? caption(film.parts, t, result.wrong, film.to) : '' };
 }
 
 function finish(now) {
   doneAt = now;
   const mine = !demo, n = result.stops.length, good = result.stops.filter(x => x.onGoal && x.held).length;
-  if (mine) tally.push({ stops: result.stops, all: stops.length, good, mark: result.score, zero: !!result.zero });
-  text('r-score', result.zero ? 'HZ' : result.score.toFixed(1));
-  text('r-say', result.zero || `${demo ? 'Demonstration: ' : ''}${good} of ${stops.length} ${stops.length === 1 ? 'stop' : 'stops'} on goal and steady`);
+  if (mine) tally.push({ stops: result.stops, all: stops.length, good, mark: result.score, wrong: !!result.wrong });
+  text('r-score', result.wrong ? '' : result.score.toFixed(1));
+  text('r-say', result.wrong || `${demo ? 'Demonstration: ' : ''}${good} of ${stops.length} ${stops.length === 1 ? 'stop' : 'stops'} on goal and steady`);
   $('r-marks').replaceChildren(...result.marks.map(m => { const li = el('li'); li.append(el('b', '', `−${m.points}`), el('span', '', m.text)); return li; }));
-  $('r-table').tBodies[0].replaceChildren(...result.stops.map((x, i) => {
-    const tr = el('tr'), ms = Math.round(x.late);
-    for (const c of [`${i + 1}`, off(x.error), Math.abs(ms) < 4 ? 'on time' : `${Math.abs(ms)} ms ${ms > 0 ? 'late' : 'early'}`, x.held ? 'steady' : `${x.moved.toFixed(1)}° ${x.kind}`, x.pause === null ? '' : `${x.pause.toFixed(2)} s`]) tr.append(el('td', '', c));
-    return tr;
-  }));
-  $('stick').hidden = true; $('hint').hidden = true; $('result').hidden = false;
+  $('rewatch').hidden = !mine; $('stick').hidden = true; $('hint').hidden = true; $('result').hidden = false;
   if (mine) { showTally(); if (s.replay) replay(now, 0.6); }
 }
 
 function showTally() {
-  const all = tally.filter(t => !t.zero).flatMap(t => t.stops), wanted = tally.reduce((n, t) => n + t.all, 0), good = tally.reduce((n, t) => n + t.good, 0);
+  const all = tally.filter(t => !t.wrong).flatMap(t => t.stops), wanted = tally.reduce((n, t) => n + t.all, 0), good = tally.reduce((n, t) => n + t.good, 0);
   const mean = (l, f) => l.reduce((a, x) => a + f(x), 0) / l.length;
-  text('s-goal', wanted ? `${good} of ${wanted}` : '–'); text('s-miss', all.length ? `${mean(all, x => Math.abs(x.error)).toFixed(1)}°` : '–'); text('s-mark', tally.length ? mean(tally, t => t.mark).toFixed(1) : '–');
+  text('s-goal', wanted ? `${good} of ${wanted}` : '–'); text('s-miss', all.length ? `${mean(all, x => Math.abs(x.error)).toFixed(1)}°` : '–'); const marked = tally.filter(t => !t.wrong); text('s-mark', marked.length ? mean(marked, t => t.mark).toFixed(1) : '–');
   const late = all.length ? mean(all, x => x.late) : 0;
   text('s-tend', all.length < 3 ? (tally.length ? 'A few more to see a habit' : 'No attempts yet') : Math.abs(late) < 5 ? 'No habit: early as often as late' : `${Math.abs(late).toFixed(0)} ms ${late > 0 ? 'late' : 'early'} on average`);
 }
@@ -176,15 +172,15 @@ function frame(ms) {
     plane.step(ail, gust);
     if (doneAt === null) samples.push({ t: simT, a: plane.angle, p: plane.p, ail: plane.ail, went, speed, keys: [...input.keys] });
   }
-  const cue = sunk ? 'Too low, restarting' : past ? 'Replay' : setup > 0 ? 'Get ready' : doneAt === null && samples.length < 0.7 / STEP && result?.state !== 'rolling' ? 'Go!' : doneAt !== null && !demo && !film ? 'Enter to refly' : '';
+  const cue = sunk ? 'Too low, restarting' : past ? 'Replay' : setup > 0 ? 'Get ready' : doneAt === null && samples.length < 0.7 / STEP && result?.state !== 'rolling' ? 'Go!' : doneAt !== null && !film ? (demo ? 'Enter to fly it' : 'Enter to refly') : '';
   text('cue', cue); $('cue').hidden = !cue; $('cue').classList.toggle('go', cue === 'Go!');
   if (setup > 0) text('hint', '');
   if (doneAt === null && samples.length) {
     result = judge(samples, stops, { rate: s.rate, goal: s.goal, steady: s.steady });
     if (result.state === 'ready' && samples.length > 960) samples.splice(0, samples.length - 480);
     if (!demo && result.state !== 'done' && pitchOf(call.line) < 0 && place(call.line, went).alt <= BOX.floor) {
-      result = { ...result, state: 'done', zero: 'Too low: through the bottom of the box', marks: [], score: 0 }; sunk = doneAt = now;
-      tally.push({ stops: result.stops, all: stops.length, good: result.stops.filter(x => x.onGoal && x.held).length, mark: 0, zero: true }); showTally();
+      result = { ...result, state: 'done', wrong: 'Too low', marks: [], score: null }; sunk = doneAt = now;
+      tally.push({ stops: result.stops, all: stops.length, good: result.stops.filter(x => x.onGoal && x.held).length, mark: null, wrong: true }); showTally();
     }
     showStops(); if (result.state === 'done' && !sunk) finish(now);
     text('hint', demo ? 'Watch: this is the perfect one' : result.state === 'ready' && input.pad && !input.ready ? 'Radio found but not set up. Click the little radio to set it up' : result.state === 'ready' && !input.ready ? (touchOnly.matches ? 'Hold the left or right side of the screen to roll' : 'Hold ← or → to roll') : '');
@@ -197,7 +193,7 @@ function frame(ms) {
     if (hold) doneAt = Math.max(doneAt, now - 0.01);
     const left = 1 - (now - doneAt) / WAIT, centred = Math.abs(input.at(simT)) < 0.05; $('wait').style.transform = `scaleX(${hold ? 0 : Math.max(0, left)})`;
     $('hint').hidden = false;
-    text('hint', !s.auto ? 'Space for a new roll, V to watch that again' : hold ? 'Paused. Move the mouse off the result to go on' : left <= 0 && !centred ? 'Center the stick to go again' : `Reflying in ${Math.max(1, Math.ceil(left * WAIT))}. Space for a new roll, V to watch that again`);
+    text('hint', !s.auto ? `${demo ? '' : 'V to watch again, as often as you like. '}Space for the next figure` : hold ? 'Paused. Move the mouse off the result to go on' : left <= 0 && !centred ? 'Center the stick to go again' : `Reflying in ${Math.max(1, Math.ceil(left * WAIT))}. V to watch again, Space for the next figure`);
     if (left <= 0 && centred && !leaving) leave(again, 350); // round and round until Space calls a new one
   }
   const seen = past || { a: plane.angle, p: plane.p, ail: plane.ail, went };
@@ -291,10 +287,10 @@ function buildSettings() {
     choices('Opposite rolls', [['none', 'No opposite rolls'], ['some', 'Some opposite'], ['all', 'Always opposite']], 'combos', false, redo),
     choices('Which rolls are allowed', [['figures', 'Real figures, from the team guide'], ['unlimited', 'Unlimited contest rules'], ['catalog', 'Anything in the catalog']], 'rules', false, () => { redo(); f.querySelector('.rolls').replaceWith(rollTable()); }), one, oneSay,
     h('Start of the line'), choices('Start', [['upright', 'Start upright'], ['inverted', 'Inverted'], ['mix', 'Either']], 'start', false, () => next()), p('For level and 45 lines. Dashed red on the card means inverted.'),
-    h('Goal'), slide('Stop within', 'goal', [1, 10, 0.5], v => `${v}°`), slide('Then stay within', 'steady', [1, 10, 0.5], v => `${v}°`), check('Replay each try when it is over', 'replay'), check('Repeat the roll by itself', 'auto'),
+    h('Goal'), slide('Stop within', 'goal', [1, 10, 0.5], v => `${v}°`), slide('Then stay within', 'steady', [1, 10, 0.5], v => `${v}°`), check('Replay each try when it is over', 'replay'), check('Refly by itself after 3 seconds', 'auto'),
     h('Ground and sky'), check('Section lines', 'sections'), check('Aerobatic box markers and axes', 'axes'), check('Lines in the sky: horizon, 45° and both axes', 'skyLines'),
     slide('Hills', 'hills', [0, 1, 0.05], pct), slide('Uneven ground', 'rough', [0, 1, 0.05], pct), slide('Sun glare', 'glare', [0, 1, 0.05], pct), slide('Sun height', 'sunHeight', [3, 60, 1], v => `${v}°`), slide('Sun direction', 'sunSide', [-180, 180, 5], v => (v ? `${Math.abs(v)}° ${v > 0 ? 'right' : 'left'}` : 'dead ahead')), slide('Clouds', 'clouds', [0, 1, 0.05], pct), slide('Bumpy air', 'bumps', [0, 1, 0.05], pct),
-    h('Your seat'), slide('Eye height above the roll axis', 'eye', [1.25, 4, 1 / 12], v => `${Math.floor(Math.round(v * 12) / 12)} ft ${Math.round(v * 12) % 12} in`), slide('Cowling below straight ahead', 'nose', [3, 14, 0.5], v => `${v}°`), slide('Width of view', 'fov', [40, 90, 1], v => `${v}°`), check('Side windows, for the corner of your eye', 'sides', layoutSides), check("The judges' view of your airplane", 'judge', layoutSides), check('Sound', 'sound', () => sound.set(s.sound)),
+    h('Your seat'), slide('Eye height above the roll axis', 'eye', [1, 4, 1 / 12], v => `${Math.floor(Math.round(v * 12) / 12)} ft ${Math.round(v * 12) % 12} in`), slide('Cowling height: degrees below straight ahead', 'nose', [3, 14, 0.5], v => `${v}°`), slide('Width of view', 'fov', [40, 90, 1], v => `${v}°`), check('Side windows, for the corner of your eye', 'sides', layoutSides), check("The judges' view of your airplane", 'judge', layoutSides), check('Sound', 'sound', () => sound.set(s.sound)),
     h('Share and radio'), link, said, setup);
 }
 function toggle(open = $('settings').hidden) { if (open) buildSettings(); $('settings').hidden = !open; $('open').setAttribute('aria-expanded', open); (open ? $('close') : $('open')).focus({ preventScroll: true }); if (!open) document.activeElement.blur(); }
@@ -302,6 +298,7 @@ function toggle(open = $('settings').hidden) { if (open) buildSettings(); $('set
 function fly() { flying = true; document.body.classList.remove('starting'); $('start').hidden = true; sound.start(); document.activeElement.blur(); next(); }
 $('go').onclick = fly; $('open').onclick = () => toggle(); $('close').onclick = () => toggle(false);
 for (const [id, f] of [['next', next], ['again', again], ['show', showMe]]) $(id).onclick = e => { leave(f); e.currentTarget.blur(); };
+$('rewatch').onclick = e => { watch(); e.currentTarget.blur(); };
 $('reset').onclick = e => { tally = []; showTally(); e.currentTarget.blur(); };
 for (const r of document.querySelectorAll('#look input')) r.onchange = () => { setLook(r.value); r.blur(); };
 addEventListener('hashchange', () => location.reload()); // a teammate's link opened over this page
@@ -310,7 +307,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && !$('settings').hidden) { toggle(false); return; }
   if (/INPUT|SELECT|BUTTON|^A$/.test(e.target.tagName)) return;
   if (!flying) { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); fly(); } return; }
-  const act = { Space: () => leave(next), Enter: () => leave(again), KeyN: () => leave(next), KeyR: () => leave(again), KeyV: () => { if (!leaving) replay(performance.now() / 1000); }, KeyD: () => leave(showMe), KeyS: () => toggle(), KeyM: () => { change('sound', !s.sound); sound.set(s.sound); }, Digit1: () => setLook('left'), Digit2: () => setLook('forward'), Digit3: () => setLook('right') }[e.code];
+  const act = { Space: () => leave(next), Enter: () => leave(again), KeyN: () => leave(next), KeyR: () => leave(again), KeyV: watch, KeyD: () => leave(showMe), KeyS: () => toggle(), KeyM: () => { change('sound', !s.sound); sound.set(s.sound); }, Digit1: () => setLook('left'), Digit2: () => setLook('forward'), Digit3: () => setLook('right') }[e.code];
   if (act) { e.preventDefault(); act(); }
 });
 const view = $('view');

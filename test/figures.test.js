@@ -31,7 +31,7 @@ test('the demonstration scores ten on every call from a real figure', () => {
   for (const c of new Map(FLYABLE.map(c => [callText(c.rolls), c])).values()) {
     const stops = stopsFor(c.rolls), r = new Roller(420, 0.064), d = new Demo(stops, 420), s = [];
     for (let i = 0; i < 480 * 14; i++) { r.step(d.next()); s.push({ t: i * STEP, a: r.angle, p: r.p }); }
-    const j = judge(s, stops, { rate: 420 }); assert.equal(j.score, 10, `${callText(c.rolls)}: ${j.zero} ${JSON.stringify(j.marks)}`);
+    const j = judge(s, stops, { rate: 420 }); assert.equal(j.score, 10, `${callText(c.rolls)}: ${j.wrong} ${JSON.stringify(j.marks)}`);
     assert.match(symbol(c.line, c.rolls), /^<svg/); assert.match(ghost(c.figure), /class="lit"/);
   }
 });
