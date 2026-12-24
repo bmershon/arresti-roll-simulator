@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Radio setup</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231d262c'/%3E%3Cpath d='M4 20H28M17 20A14 14 0 0 0 11 8' stroke='%23ff5f33' stroke-width='3' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="setup.css">
+<script type="module" src="setup.js"></script>
+</head>
+<body>
+<header>
+  <h1>Radio setup</h1>
+  <nav><a href="../">Back to flying</a></nav>
+  <p id="status" role="status"><i></i><span>Looking for your radio</span></p>
+</header>
+
+<main>
+  <section class="sticks" aria-label="Stick positions">
+    <figure><canvas id="left" aria-label="Left stick"></canvas><figcaption><span>Throttle <b id="v-thr">–</b></span><span>Rudder <b id="v-rud">–</b></span></figcaption></figure>
+    <figure><canvas id="right" aria-label="Right stick"></canvas><figcaption><span>Elevator <b id="v-ele">–</b></span><span>Aileron <b id="v-ail">–</b></span></figcaption></figure>
+  </section>
+
+  <section class="guide">
+    <ol id="progress" aria-label="Calibration progress"></ol>
+    <h2 id="say" aria-live="polite"></h2>
+    <p id="how"></p>
+    <p id="hint" class="hint"></p>
+    <div class="row"><button id="next" class="main" hidden></button><button id="again" hidden>Recalibrate sticks</button><button id="two" hidden>It only has two positions</button><button id="none" hidden>My stick doesn't have this</button><button id="skip" hidden>Skip, I don't use this</button><button id="stop" hidden>Finish later</button></div>
+    <ul id="checks"></ul>
+  </section>
+</main>
+
+<section class="switches" id="switches" hidden>
+  <h2>Switches</h2>
+  <p>Tell the simulator what each switch does. These are optional. You never need a switch's letter: just flip the one you use. Only switches assigned to a channel on the radio are sent over USB.</p>
+  <div id="roles"></div>
+  <div class="row"><button id="all">Go through all of them</button></div>
+</section>
+
+<section class="switches" id="paste">
+  <h2>Already set up in the RC simulator?</h2>
+  <p>In the RC simulator's radio setup press Copy report, then paste it here. The sticks carry over; no need to do them again.</p>
+  <textarea id="pasted" aria-label="Paste a radio report" placeholder="Paste the report here"></textarea>
+  <p id="pastesay" role="status"></p>
+</section>
+
+<section class="raw">
+  <h2>Everything the radio sends</h2>
+  <p id="padline">Nothing yet.</p>
+  <div id="axes"></div>
+  <div id="buttons"></div>
+  <div class="row"><button id="copy" disabled>Copy report</button><span id="copied" role="status"></span></div>
+  <textarea id="report" readonly hidden aria-label="Report"></textarea>
+</section>
+</body>
+</html>
