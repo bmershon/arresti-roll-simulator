@@ -21,16 +21,16 @@ Then open http://localhost:8090/ in Chrome. There is nothing to install or build
 | Roll | Right stick sideways, left and right arrow keys, or hold either side of a touch screen |
 | New roll | Space |
 | Refly this roll | Enter or R |
-| Watch your last try again, as often as you like | V |
+| Start the replay over | V |
 | Show me (a perfect one) | D |
 | Look left, ahead, right | 1, 2, 3 |
 | Settings, sound | S, M |
 
-After each try you watch it again in real time, with your stick or keys moving just as you moved them. Two strips run along with it: your stick above, the airplane below, and a white mark where letting go would have been perfect. Turn this off in Settings.
+After each try it replays in real time, over and over until you refly it or go on, with your stick or keys moving just as you moved them. Two strips run along with it: your stick above, the airplane below, and a white mark where letting go would have been perfect. Turn this off in Settings.
 
 The rolls come from real figures: the lines of the 151 unknown figures in the USA Advanced Team 2027 Pilot Figure Guide, so you only practice combinations that were proposed for that kind of line. Each starts upright or inverted as the figure does, and Settings can limit you to one or the other. Lines with a flick are skipped until the simulator can fly one. The card shows only your roll, dashed red where you are inverted; the whole figure is ghosted beside the judges' view, with your line lit up. The drawings are cropped from the team's guide into `figures/`, which is not in git; without them that panel is hidden. Settings has a table to choose which kinds of rolls you get on each line, and can switch to random contest rolls instead.
 
-You get 1.5 seconds to read each roll, then it is time to go. Afterwards it waits: watch the replay as often as you like, then refly the same roll or go on to the next figure. Settings can make it refly by itself.
+You get 1.5 seconds to read each roll, then it is time to go. Afterwards your try replays until you refly it or go on to the next figure. Settings can make it refly by itself.
 
 You fly in a 1 km aerobatic box with its floor 200 m (656 ft) above the ground, marked by white corners, side Ts and a center cross. The markers are drawn five times real size so a screen can show them. Vertical climbs start at 160 knots and slow down. Descents start at 2,500 ft: finish before the floor, or it says you are too low and restarts.
 

@@ -98,13 +98,13 @@ function showStops(upTo = result.stops.length) {
 
 /** The flight just flown, again in real time: { s, parts, from, to, start, i, move }. */
 let film = null, sunk = 0;
-const watch = () => { if (!leaving) replay(performance.now() / 1000); };
+const watch = () => { if (!leaving) replay(performance.now() / 1000, 0, true); };
 function stopFilm() { film = null; document.body.classList.remove('replaying'); }
-function replay(now, wait = 0) {
+function replay(now, wait = 0, seen = false) { // seen: the marks are already up, so they stay up
   if (doneAt === null || demo || sunk || !samples.length) return;
   const parts = story(samples, result), when = span(samples, parts);
-  film = { ...when, parts, start: now + wait, i: 0, lit: -1, move: tape($('tape'), samples, parts, when) }; film.move(when.from);
-  $('result').hidden = false; document.body.classList.add('replaying');
+  film = { ...when, parts, start: now + wait, i: 0, lit: -1, seen, move: tape($('tape'), samples, parts, when) }; film.move(when.from);
+  $('result').hidden = false; document.body.classList.toggle('replaying', !seen);
 }
 /** This moment of the replay, or null before it starts. Ends it when the recording runs out. */
 function filmed(now) {
@@ -117,7 +117,9 @@ function filmed(now) {
   while (film.i < samples.length - 1 && samples[film.i + 1].t <= t) film.i++;
   while (film.lit < film.parts.length && film.parts[film.lit].t1 <= t) { film.lit++; showStops(film.lit); }
   film.move(t); const x = samples[film.i];
-  if (t >= film.to) { went = x.went; speed = x.speed; plane.angle = x.a; plane.p = x.p; gust = 0; showStops(); stopFilm(); doneAt = now; }
+  if (t >= film.to) { went = x.went; speed = x.speed; plane.angle = x.a; plane.p = x.p; gust = 0; showStops(); doneAt = now;
+    if (s.auto) stopFilm(); else { Object.assign(film, { start: now + 1.5, i: 0, lit: -1, seen: true }); document.body.classList.remove('replaying'); } // round and round until Enter or Space
+  }
   return { ...x, text: film ? caption(film.parts, t, result.wrong, film.to) : '' };
 }
 
@@ -172,7 +174,7 @@ function frame(ms) {
     plane.step(ail, gust);
     if (doneAt === null) samples.push({ t: simT, a: plane.angle, p: plane.p, ail: plane.ail, went, speed, keys: [...input.keys] });
   }
-  const cue = sunk ? 'Too low, restarting' : past ? 'Replay' : setup > 0 ? 'Get ready' : doneAt === null && samples.length < 0.7 / STEP && result?.state !== 'rolling' ? 'Go!' : doneAt !== null && !film ? (demo ? 'Enter to fly it' : 'Enter to refly') : '';
+  const cue = sunk ? 'Too low, restarting' : setup > 0 ? 'Get ready' : doneAt === null && samples.length < 0.7 / STEP && result?.state !== 'rolling' ? 'Go!' : doneAt !== null ? (demo ? 'Enter to fly it' : 'Enter to refly') : '';
   text('cue', cue); $('cue').hidden = !cue; $('cue').classList.toggle('go', cue === 'Go!');
   if (setup > 0) text('hint', '');
   if (doneAt === null && samples.length) {
@@ -187,13 +189,13 @@ function frame(ms) {
   } else if (sunk) {
     text('hint', ''); if (now - sunk > 1.3 && !leaving) leave(again, 350);
   } else if (film) {
-    doneAt = now; $('hint').hidden = false; text('hint', past ? past.text : 'Now watch what you did');
+    doneAt = now; $('hint').hidden = false; text('hint', past ? `Replay. ${past.text}` : film.seen ? 'Space for the next figure' : 'Now watch what you did');
   } else if (doneAt !== null) {
     const hold = !s.auto || !$('settings').hidden || $('result').matches(':hover') || (demo && doneAt === null);
     if (hold) doneAt = Math.max(doneAt, now - 0.01);
     const left = 1 - (now - doneAt) / WAIT, centred = Math.abs(input.at(simT)) < 0.05; $('wait').style.transform = `scaleX(${hold ? 0 : Math.max(0, left)})`;
     $('hint').hidden = false;
-    text('hint', !s.auto ? `${demo ? '' : 'V to watch again, as often as you like. '}Space for the next figure` : hold ? 'Paused. Move the mouse off the result to go on' : left <= 0 && !centred ? 'Center the stick to go again' : `Reflying in ${Math.max(1, Math.ceil(left * WAIT))}. V to watch again, Space for the next figure`);
+    text('hint', !s.auto ? `${demo ? '' : 'V to watch it. '}Space for the next figure` : hold ? 'Paused. Move the mouse off the result to go on' : left <= 0 && !centred ? 'Center the stick to go again' : `Reflying in ${Math.max(1, Math.ceil(left * WAIT))}. V to watch again, Space for the next figure`);
     if (left <= 0 && centred && !leaving) leave(again, 350); // round and round until Space calls a new one
   }
   const seen = past || { a: plane.angle, p: plane.p, ail: plane.ail, went };
@@ -287,7 +289,7 @@ function buildSettings() {
     choices('Opposite rolls', [['none', 'No opposite rolls'], ['some', 'Some opposite'], ['all', 'Always opposite']], 'combos', false, redo),
     choices('Which rolls are allowed', [['figures', 'Real figures, from the team guide'], ['unlimited', 'Unlimited contest rules'], ['catalog', 'Anything in the catalog']], 'rules', false, () => { redo(); f.querySelector('.rolls').replaceWith(rollTable()); }), one, oneSay,
     h('Start of the line'), choices('Start', [['upright', 'Start upright'], ['inverted', 'Inverted'], ['mix', 'Either']], 'start', false, () => next()), p('For level and 45 lines. Dashed red on the card means inverted.'),
-    h('Goal'), slide('Stop within', 'goal', [1, 10, 0.5], v => `${v}°`), slide('Then stay within', 'steady', [1, 10, 0.5], v => `${v}°`), check('Replay each try when it is over', 'replay'), check('Refly by itself after 3 seconds', 'auto'),
+    h('Goal'), slide('Stop within', 'goal', [1, 10, 0.5], v => `${v}°`), slide('Then stay within', 'steady', [1, 10, 0.5], v => `${v}°`), check('Replay each try, over and over, until you go on', 'replay'), check('Refly by itself after 3 seconds', 'auto'),
     h('Ground and sky'), check('Section lines', 'sections'), check('Aerobatic box markers and axes', 'axes'), check('Lines in the sky: horizon, 45° and both axes', 'skyLines'),
     slide('Hills', 'hills', [0, 1, 0.05], pct), slide('Uneven ground', 'rough', [0, 1, 0.05], pct), slide('Sun glare', 'glare', [0, 1, 0.05], pct), slide('Sun height', 'sunHeight', [3, 60, 1], v => `${v}°`), slide('Sun direction', 'sunSide', [-180, 180, 5], v => (v ? `${Math.abs(v)}° ${v > 0 ? 'right' : 'left'}` : 'dead ahead')), slide('Clouds', 'clouds', [0, 1, 0.05], pct), slide('Bumpy air', 'bumps', [0, 1, 0.05], pct),
     h('Your seat'), slide('Eye height above the roll axis', 'eye', [1, 4, 1 / 12], v => `${Math.floor(Math.round(v * 12) / 12)} ft ${Math.round(v * 12) % 12} in`), slide('Cowling height: degrees below straight ahead', 'nose', [3, 14, 0.5], v => `${v}°`), slide('Width of view', 'fov', [40, 90, 1], v => `${v}°`), check('Side windows, for the corner of your eye', 'sides', layoutSides), check("The judges' view of your airplane", 'judge', layoutSides), check('Sound', 'sound', () => sound.set(s.sound)),
