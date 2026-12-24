@@ -67,7 +67,7 @@ export function judge(samples, stops, { rate, goal = 3, steady = 2 }) {
       if (nearLast < nearThis && nearLast < 45) { last.corrected = true; continue; }
     }
     if (!want) { r.zero = 'Extra roll after the last stop'; break; }
-    if (dir !== want.dir) { r.zero = want.group && stops[k - 1].group !== want.group ? 'The second roll has to go the opposite way' : 'Rolled the wrong way'; break; }
+    if (dir !== want.dir) { r.zero = want.group && stops[k - 1].group !== want.group ? `The second roll has to go the ${stops[k - 1].dir === want.dir ? 'same' : 'opposite'} way` : 'Rolled the wrong way'; break; }
     const error = (at - want.at) * want.dir, next = stops[k + 1]; // positive: rolled too far
     last = { ...want, error, i0: m.i0, i1: m.i1, t0: s[m.i0].t, t1: s[m.i1].t, peak: m.peak, slowed: m.slowed, until: null, corrected: false };
     r.stops.push(last);

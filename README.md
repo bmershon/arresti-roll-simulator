@@ -1,5 +1,7 @@
 # Aresti roll simulator
 
+**[Fly it in your browser](https://bmershon.github.io/arresti-roll-simulator/)**
+
 Practice aerobatic rolls from the pilot's seat, flown with your RC radio in a web browser. You get a random roll from the Aresti catalog, such as `1 3/4, opposite 3x4`, on a level, 45° or vertical line. Fly it with the ailerons, stop on every point, and see how far off each stop was.
 
 It turns Jim Bourke's [Roll Trainer](https://jimbourke.com/blog/roll-trainer-aerobatic-judge/) around: there you judge a roll from the ground, here you fly it and get judged.
@@ -17,17 +19,28 @@ Then open http://localhost:8090/ in Chrome. There is nothing to install or build
 | | |
 |---|---|
 | Roll | Right stick sideways, left and right arrow keys, or hold either side of a touch screen |
-| Same roll again | Space |
-| Next roll | Enter |
+| New roll | Space |
+| Refly this roll | Enter or R |
+| Watch your last try again | V |
 | Show me (a perfect one) | D |
 | Look left, ahead, right | 1, 2, 3 |
 | Settings, sound | S, M |
 
-Level, 45 down and vertical down start with you looking ahead. Vertical up and 45 up start with you looking at the left wingtip, from 3 feet above the wing. Whatever you change is remembered for that line.
+After each try you watch it again in real time, with your stick or keys moving just as you moved them. Two strips run along with it: your stick above, the airplane below, and a white mark where letting go would have been perfect. Turn this off in Settings.
 
-Small windows at the sides stand in for peripheral vision: both wingtips while you look ahead, or the nose while you look at a wingtip. Click one to look that way. Turn them off in Settings.
+The rolls come from real figures: the lines of the 151 unknown figures in the USA Advanced Team 2027 Pilot Figure Guide, so you only practice combinations that were proposed for that kind of line. Each starts upright or inverted as the figure does, and Settings can limit you to one or the other. Lines with a flick are skipped until the simulator can fly one. The card shows only your roll, dashed red where you are inverted; the whole figure is ghosted beside the judges' view, with your line lit up. The drawings are cropped from the team's guide into `figures/`, which is not in git; without them that panel is hidden. Settings has a table to choose which kinds of rolls you get on each line, and can switch to random contest rolls instead.
 
-**Radio:** a Spektrum NX radio in game controller mode works as soon as you plug it in and move a stick. Any other USB radio or joystick needs *Set up my radio* once. The little radio in the corner shows your sticks moving; click it for setup. Switches can call the next roll, repeat one, or turn your head. If you already set up a radio in [rc-simulator-web](https://github.com/bmershon/rc-simulator-web), paste its report instead.
+You get 1.5 seconds to read each roll, then it is time to go. The same roll repeats until you ask for a new one.
+
+You fly in a 1 km aerobatic box with its floor 200 m (656 ft) above the ground, marked by white corners, side Ts and a center cross. The markers are drawn five times real size so a screen can show them. Vertical climbs start at 160 knots and slow down. Descents start at 2,500 ft: finish before the floor, or it says you are too low and restarts.
+
+The *Judges' view* window shows your airplane as the judges see it, seated with their eyes 3 ft up and 200 m back from the middle of the box's edge. Five blue tents on the ground mark where they sit. The angle is true, but a long lens keeps the airplane large enough to see.
+
+The ground has a different landmark on each side, so you can count quarter turns going down: a runway on the left, hangars and a wood ahead, a pond on the right and a yellow field behind.
+
+Small windows at the sides stand in for peripheral vision, with a look down over each shoulder below them: both wingtips while you look ahead, or the nose while you look at a wingtip. Click one to look that way for the current roll; every roll starts looking straight ahead. Turn them off in Settings.
+
+**Radio:** a Spektrum NX radio in game controller mode works as soon as you plug it in and move a stick. Any other USB radio or joystick needs *Set up my radio* once. The little radio at the top shows your sticks moving; click it for setup. Switches can call the next roll, repeat one, or turn your head. If you already set up a radio in [rc-simulator-web](https://github.com/bmershon/rc-simulator-web), paste its report instead.
 
 **Your airplane:** pick one or set the roll rate yourself. *Copy a link to these settings* gives teammates the same airplane, rolls and scenery.
 
@@ -58,6 +71,9 @@ Random rolls follow what an Unlimited Unknown allows on each line, including the
 | `src/rolls.js` | Catalog, contest rules, random calls |
 | `src/judge.js` | Finds the stops in a recording and marks them |
 | `src/symbol.js` | Aresti symbols |
+| `src/model.js` | The airplane from outside, for the judges' view |
+| `src/replay.js` | Your last try, played back and explained |
+| `src/figures.js` | The lines from the team's figure guide |
 | `src/airplane.js` | Roll response and the demonstration |
 | `src/world.js` | Sky, ground, glare, cockpit |
 | `src/radio.js`, `setup/` | Radio setup |

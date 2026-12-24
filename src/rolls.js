@@ -2,19 +2,19 @@
 // A roll is { n, of }: n points of an `of`-point roll. A slow roll has of = 0 and n quarters.
 
 export const LINES = {
-  level: { name: 'Level', digit: 3, pitch: 0, look: 'forward' },
-  up45: { name: '45 up', digit: 2, pitch: 45, look: 'left' },
-  up: { name: 'Vertical up', digit: 1, pitch: 90, look: 'left' },
-  down45: { name: '45 down', digit: 4, pitch: -45, look: 'forward' },
-  down: { name: 'Vertical down', digit: 5, pitch: -90, look: 'forward' },
+  level: { name: 'Level', digit: 3, pitch: 0 },
+  up45: { name: '45 up', digit: 2, pitch: 45 },
+  up: { name: 'Vertical up', digit: 1, pitch: 90 },
+  down45: { name: '45 down', digit: 4, pitch: -45 },
+  down: { name: 'Vertical down', digit: 5, pitch: -90 },
 };
 
 export const KINDS = {
-  part: { name: '1/4, 1/2 and 3/4 rolls', has: r => !r.of && r.n < 4 },
-  full: { name: '1 to 2 rolls', has: r => !r.of && r.n >= 4 },
-  four: { name: '4-point rolls', has: r => r.of === 4 },
-  eight: { name: '8-point rolls', has: r => r.of === 8 },
-  two: { name: '2-point rolls', has: r => r.of === 2 },
+  part: { name: '1/4 to 3/4', has: r => !r.of && !r.flick && r.n < 4 },
+  full: { name: '1 to 2', has: r => !r.of && !r.flick && r.n >= 4 },
+  four: { name: '4-point', has: r => r.of === 4 },
+  eight: { name: '8-point', has: r => r.of === 8 },
+  two: { name: '2-point', has: r => r.of === 2 },
 };
 
 // Powered-airplane K factors, by last digit of the catalog number (quarters of a roll), 1 to 8.
@@ -27,7 +27,7 @@ const K = {
 
 export const degrees = r => (r.of ? r.n * 360 / r.of : r.n * 90);
 const quarters = r => degrees(r) / 90;
-export const catalogNumber = (r, line) => `9.${r.of || 1}.${LINES[line].digit}.${quarters(r)}`;
+export const catalogNumber = (r, line) => r.code || `9.${r.of || 1}.${LINES[line].digit}.${quarters(r)}`;
 export const kFactor = (r, line) => K[LINES[line].digit][r.of][quarters(r) - 1];
 
 export const ROLLS = [0, 2, 4, 8].flatMap(of => LOW[of].flatMap((_, i) => (LOW[of][i] ? { n: of ? (i + 1) * of / 4 : i + 1, of } : [])));
@@ -35,9 +35,15 @@ export const ROLLS = [0, 2, 4, 8].flatMap(of => LOW[of].flatMap((_, i) => (LOW[o
 export function label(r) {
   if (r.of) return `${r.n}x${r.of}`;
   const whole = Math.floor(r.n / 4), part = ['', '1/4', '1/2', '3/4'][r.n % 4];
-  return [whole || '', part].filter(Boolean).join(' ');
+  return [r.flick ? 'flick' : '', whole || '', part].filter(Boolean).join(' ');
 }
-export const callText = rolls => rolls.map(label).join(', opposite ');
+export const callText = rolls => rolls.map((r, i) => (i ? (r.same ? ', same way ' : ', opposite ') : '') + label(r)).join('');
+
+/** "9.4.3.2" -> a roll. A + in front: it turns the same way as the roll before it. */
+export function fromCode(text) {
+  const code = text.replace(/^[-+]/, ''), [, family, , last] = code.split('.').map(Number), of = { 2: 2, 4: 4, 8: 8 }[family] || 0;
+  return { n: of ? last * of / 4 : last, of, code, ...(family >= 9 && { flick: true }), ...(text[0] === '+' && { same: true }) };
+}
 
 /** "2x4, 1 1/2" -> rolls. A comma means the next roll goes the opposite way. Null if it isn't a roll. */
 export function parse(text) {
@@ -52,10 +58,11 @@ export function parse(text) {
 
 /** Where every stop belongs, in degrees rolled from the start. The first roll counts as positive. */
 export function stopsFor(rolls) {
-  let at = 0;
+  let at = 0, dir = 1;
   return rolls.flatMap((r, group) => {
-    const dir = group % 2 ? -1 : 1, count = r.of ? r.n : 1, size = degrees(r) / count;
-    return Array.from({ length: count }, () => ({ group, dir, size, at: (at += dir * size) }));
+    if (group && !r.same) dir = -dir;
+    const way = dir, count = r.of ? r.n : 1, size = degrees(r) / count;
+    return Array.from({ length: count }, () => ({ group, dir: way, size, at: (at += way * size) }));
   });
 }
 
@@ -87,11 +94,17 @@ export function calls(line, { kinds, rules }, combo) {
   return rules === 'catalog' ? all : all.filter(c => legal(c, line));
 }
 /** A random call, or null if the choices leave nothing. combos: 'none' | 'some' | 'all'. */
+/** What to practice is a list of "line.kind", such as "up.four": each line has its own kinds of rolls. */
+export const pairs = (lines, kinds) => lines.flatMap(l => kinds.map(k => `${l}.${k}`));
+export const kindsOn = (on, line) => Object.keys(KINDS).filter(k => on.includes(`${line}.${k}`));
+export const linesOn = on => Object.keys(LINES).filter(l => kindsOn(on, l).length);
+
 export function randomCall(want, last = '', rnd = Math.random) {
   for (let tries = 0; tries < 60; tries++) {
-    const line = pick(want.lines, rnd), combo = want.combos === 'all' || (want.combos === 'some' && rnd() < 0.4);
-    let list = calls(line, want, combo);
-    if (!list.length && want.combos === 'some') list = calls(line, want, !combo);
+    const lines = linesOn(want.on); if (!lines.length) return null;
+    const line = pick(lines, rnd), kinds = kindsOn(want.on, line), combo = want.combos === 'all' || (want.combos === 'some' && rnd() < 0.4);
+    let list = calls(line, { ...want, kinds }, combo);
+    if (!list.length && want.combos === 'some') list = calls(line, { ...want, kinds }, !combo);
     if (!list.length) continue;
     const rolls = pick(list, rnd);
     if (tries > 20 || `${line} ${callText(rolls)}` !== last) return { line, rolls };

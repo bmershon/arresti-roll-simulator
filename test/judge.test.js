@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ROLLS, LINES, label, parse, stopsFor, randomCall, catalogNumber, kFactor, degrees, callText, KINDS, legal, calls } from '../src/rolls.js';
+import { ROLLS, LINES, label, parse, stopsFor, randomCall, catalogNumber, kFactor, degrees, callText, KINDS, legal, calls, pairs } from '../src/rolls.js';
 import { Roller, Demo, STEP } from '../src/airplane.js';
 import { judge, deduct } from '../src/judge.js';
 
@@ -44,17 +44,17 @@ test('Unlimited rules: what may go on each line', () => {
 });
 
 test('random calls stay inside what was asked for', () => {
-  const want = { lines: ['up', 'down45'], kinds: ['part', 'four'], combos: 'some', rules: 'unlimited' };
+  const want = { on: pairs(['up', 'down45'], ['part', 'four']), combos: 'some', rules: 'unlimited' };
   let two = 0;
   for (let i = 0; i < 3000; i++) {
     const c = randomCall(want);
-    assert.ok(want.lines.includes(c.line) && legal(c.rolls, c.line));
+    assert.ok(['up', 'down45'].includes(c.line) && legal(c.rolls, c.line));
     assert.ok(c.rolls.every(r => KINDS.part.has(r) || KINDS.four.has(r)));
     for (const r of c.rolls) assert.ok(kFactor(r, c.line) > 0);
     two += c.rolls.length === 2;
   }
   assert.ok(two > 900 && two < 1500);
-  assert.equal(randomCall({ ...want, lines: ['up'], kinds: ['two'], combos: 'all' }), null, 'nothing fits: says so');
+  assert.equal(randomCall({ ...want, on: ['up.two'], combos: 'all' }), null, 'nothing fits: says so');
   const every = l => calls(l, { kinds: Object.keys(KINDS), rules: 'catalog' }, false).length;
   for (const l in LINES) assert.equal(every(l), ROLLS.length);
 });
@@ -69,10 +69,10 @@ test('the airplane rolls at its number, and stick time times rate is the angle',
 });
 
 test('the demonstration scores a clean ten on every roll, line and airplane', () => {
-  for (const rate of [180, 380, 420, 500]) for (const a of ROLLS) for (const b of [null, parse('3x4')[0], parse('1/4')[0], parse('4x8')[0]]) {
+  for (const rate of [90, 180, 240, 380, 420, 500]) for (const a of ROLLS) for (const b of [null, parse('3x4')[0], parse('1/4')[0], parse('4x8')[0]]) {
     const stops = stopsFor(b ? [a, b] : [a]), r = new Roller(rate, 0.064), d = new Demo(stops, rate), s = [];
     let j;
-    for (let i = 0; i < 480 * 25; i++) { r.step(d.next()); s.push({ t: i * STEP, a: r.angle, p: r.p }); }
+    for (let i = 0; i < 480 * 32; i++) { r.step(d.next()); s.push({ t: i * STEP, a: r.angle, p: r.p }); }
     j = judge(s, stops, { rate });
     const name = `${callText(b ? [a, b] : [a])} at ${rate}`;
     assert.equal(j.zero, null, `${name}: ${j.zero}`);
