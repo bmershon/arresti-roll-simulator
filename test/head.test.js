@@ -7,19 +7,19 @@ test('straight ahead when level, 45 down and straight down, and left going strai
   for (const pitch of [0, -45, -90]) for (let roll = 0; roll < 360; roll += 30) near(aim({ pitch, roll, ...going(1), stop: 360 }), [0, 0]);
   for (const way of [1, -1]) near(aim({ pitch: 90, roll: 50, ...going(way), stop: 360 * way }), [-67, 0]);
 });
-const K = TUNE.headShare, G = K * (45 + TUNE.headGround), height = (roll, [r, u]) => { const d = Math.PI / 180, k = Math.SQRT1_2; return Math.asin(Math.cos(u * d) * (-Math.sin(r * d) * k * Math.sin(roll * d) + Math.cos(r * d) * k) + Math.sin(u * d) * k * Math.cos(roll * d)) / d; };
+const K = TUNE.headShare, UP = TUNE.headStop * (45 + TUNE.headGround), G = K * (45 + TUNE.headGround), height = (roll, [r, u]) => { const d = Math.PI / 180, k = Math.SQRT1_2; return Math.asin(Math.cos(u * d) * (-Math.sin(r * d) * k * Math.sin(roll * d) + Math.cos(r * d) * k) + Math.sin(u * d) * k * Math.cos(roll * d)) / d; };
 test('a full roll on a 45 up without stops, out to the side you roll to', () => { for (const way of [1, -1]) near(aim({ pitch: 45, roll: 200 * way, ...going(way), stop: 360 * way }), [G * way, 0]); });
 test('held on a 45 up: the low wing side at knife edge, up when inverted, along the wing you were looking at when upright, ahead before the roll', () => {
-  near(aim({ pitch: 45, roll: 90, p: 0, way: 1 }), [G, 0]); near(aim({ pitch: 45, roll: 270, p: 0, way: 1 }), [-G, 0]); near(aim({ pitch: 45, roll: 180, ...still }), [0, G]);
-  near(aim({ pitch: 45, roll: 360, p: 0, way: 1, now: -30 }), [-K * TUNE.headWing, -K * TUNE.headGround]); assert.equal(Math.abs(aim({ pitch: 45, roll: 0, ...still })[0]), 0);
+  near(aim({ pitch: 45, roll: 90, p: 0, way: 1 }), [G, 0]); near(aim({ pitch: 45, roll: 270, p: 0, way: 1 }), [-G, 0]); near(aim({ pitch: 45, roll: 180, ...still }), [0, UP]);
+  near(aim({ pitch: 45, roll: 360, p: 0, way: 1, now: -30 }), [-TUNE.headStop * TUNE.headWing, -TUNE.headStop * TUNE.headGround]); assert.equal(Math.abs(aim({ pitch: 45, roll: 0, ...still })[0]), 0);
 });
 test('a half roll to inverted: only a glance aside, then up early', () => {
-  const [glance] = aim({ pitch: 45, roll: 20, ...going(1), stop: 180 }); assert.ok(glance > 0 && glance < 25); near(aim({ pitch: 45, roll: 80, ...going(1), stop: 180 }), [0, G]);
+  const [glance] = aim({ pitch: 45, roll: 20, ...going(1), stop: 180 }); assert.ok(glance > 0 && glance < 25); near(aim({ pitch: 45, roll: 80, ...going(1), stop: 180 }), [0, UP]);
 });
-test('on 4 points up a 45, either way and from inverted, both the nose and the horizon are in view at each stop', () => {
+test('on 4 points up a 45, either way and from inverted, the horizon is in view at each stop, near the middle upright and inverted, and with the nose at knife edge', () => {
   for (const way of [1, -1]) for (const base of [0, 180]) { let now = 0; for (let n = 0; n < 4; n++) for (let a = 0; a <= 90; a += 5) {
     const roll = base + way * (n * 90 + a), last = a === 90, look = aim({ pitch: 45, roll, p: last ? 0 : 400 * way, way, from: base + way * n * 90, stop: base + way * (n + 1) * 90, now }); now = look[0];
-    if (last) { const h = height(roll, look); assert.ok(Math.abs(h) < 34 && Math.hypot(...look) < 45, `${way} ${base} ${roll}: ${h} ${look}`); }
+    if (last) { const h = height(roll, look); assert.ok((roll % 180 ? Math.abs(h) < 34 && Math.hypot(...look) < 45 : Math.abs(h) < 12), `${way} ${base} ${roll}: ${h} ${look}`); }
   } }
 });
 test('3/4 on a 45 up goes over the top with the horizon, and never jumps across', () => {
