@@ -4,7 +4,7 @@ import { LINES, KINDS, pairs, parse } from './rolls.js';
 
 const KEY = 'aresti-roll.settings.v1';
 export const DEFAULTS = {
-  plane: '330sc', rate: 420, lag: 0.02, goal: 3, steady: 2.5,
+  plane: 'pitts', rate: 180, lag: 0.02, goal: 3, steady: 2.5,
   on: pairs(Object.keys(LINES), Object.keys(KINDS)), combos: 'some', rules: 'figures', one: '',
   start: 'mix', auto: false, snap: false, sound: true, sides: true, judge: true, replay: true, horizon: true,
   sections: true, axes: true, skyLines: false, hills: 0.25, rough: 0.2, glare: 0.3, sunHeight: 40, sunSide: 90, clouds: 0.45, bumps: 0,
@@ -57,6 +57,6 @@ export function fromReplay(hash, own) {
   const raw = { ...own }; for (const k of FLOWN) raw[k] = q.has(k) ? (k === 'snap' ? q.get(k) === 'true' : q.get(k)) : DEFAULTS[k];
   return { fly: q.get('fly'), s: clean(raw) };
 }
-export function load() { try { const raw = JSON.parse(localStorage.getItem(KEY)); if (!(raw?.seat >= 2)) { delete raw?.nose; delete raw?.fov; } if (!(raw?.seat >= 7)) for (const k of ['eye', 'plane', 'rate']) delete raw?.[k]; if (!(raw?.seat >= 14)) delete raw?.eye; if (!(raw?.seat >= 15)) delete raw?.auto; if (!(raw?.seat >= 13)) delete raw?.start; if (!(raw?.seat >= 12)) { delete raw?.sunHeight; delete raw?.sunSide; } if (!(raw?.seat >= 8)) for (const k of ['eye', 'nose', 'kinds', 'rules']) delete raw?.[k]; if (raw?.lag === 0.08 || (!(raw?.seat >= 16) && raw?.lag === 0.064)) delete raw.lag; return clean(raw); } // old starting values that have since changed
+export function load() { try { const raw = JSON.parse(localStorage.getItem(KEY)); if (!(raw?.seat >= 2)) { delete raw?.nose; delete raw?.fov; } if (!(raw?.seat >= 7)) for (const k of ['eye', 'plane', 'rate']) delete raw?.[k]; if (!(raw?.seat >= 14)) delete raw?.eye; if (!(raw?.seat >= 15)) delete raw?.auto; if (!(raw?.seat >= 13)) delete raw?.start; if (!(raw?.seat >= 12)) { delete raw?.sunHeight; delete raw?.sunSide; } if (!(raw?.seat >= 8)) for (const k of ['eye', 'nose', 'kinds', 'rules']) delete raw?.[k]; if (raw?.lag === 0.08 || (!(raw?.seat >= 16) && raw?.lag === 0.064)) delete raw.lag; if (!(raw?.seat >= 17) && raw?.plane === '330sc' && raw.rate === 420) { delete raw.plane; delete raw.rate; } return clean(raw); } // old starting values that have since changed
   catch { return clean({}); } }
-export function save(s) { try { localStorage.setItem(KEY, JSON.stringify({ ...s, seat: 16 })); } catch { /* private window */ } }
+export function save(s) { try { localStorage.setItem(KEY, JSON.stringify({ ...s, seat: 17 })); } catch { /* private window */ } }

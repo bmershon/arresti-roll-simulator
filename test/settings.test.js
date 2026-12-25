@@ -31,8 +31,8 @@ test('a Pitts or Sukhoi saved or shared at its old rate gets the new one', () =>
 
 test('a link spells out the airplane, even at the starting values', () => {
   const url = toLink(DEFAULTS, 'https://example.com/x/');
-  assert.equal(url, 'https://example.com/x/#plane=330sc&rate=420&lag=0.02');
-  const got = fromLink(new URL(url).hash, clean({ plane: 'pitts', rate: 180, lag: 0.1, clouds: 1 }));
+  assert.equal(url, 'https://example.com/x/#plane=pitts&rate=180&lag=0.02');
+  const got = fromLink(new URL(url).hash, clean({ plane: '330sc', rate: 420, lag: 0.1, clouds: 1 }));
   assert.deepEqual(got, DEFAULTS);
 });
 
@@ -41,4 +41,11 @@ test('a save at the old starting lag moves to 20 ms, but a chosen 64 ms is kept'
   kept = JSON.stringify({ ...DEFAULTS, lag: 0.064, seat: 15 }); assert.equal(load().lag, 0.02);
   kept = JSON.stringify({ ...DEFAULTS, lag: 0.1, seat: 15 }); assert.equal(load().lag, 0.1);
   save(clean({ lag: 0.064 })); assert.equal(load().lag, 0.064);
+});
+
+test('a save at the old starting airplane moves to the Pitts, but any other choice is kept', t => {
+  let kept = ''; globalThis.localStorage = { getItem: () => kept, setItem: (k, v) => { kept = v; } }; t.after(() => delete globalThis.localStorage);
+  const at = (plane, rate, seat) => { kept = JSON.stringify({ ...DEFAULTS, plane, rate, seat }); const s = load(); return [s.plane, s.rate]; };
+  assert.deepEqual(at('330sc', 420, 16), ['pitts', 180]); assert.deepEqual(at('edge', 400, 16), ['edge', 400]);
+  save(clean({ plane: '330sc', rate: 420 })); assert.equal(load().plane, '330sc');
 });
