@@ -13,6 +13,10 @@ export const climb = p => BOX.size / sin(p); // metres along the line, floor to 
 export const entry = p => (p > 0 ? 160 : p < 0 ? 100 : LEVEL / KNOT) * KNOT;
 /** Down at the floor of the box, going down. */
 export const tooLow = (p, went) => p < 0 && TOP + went * sin(p) <= BOX.floor;
+/** Out of the far side of the box on a level line. The other lines never get there. */
+export const tooFar = (p, went) => !p && went >= BOX.size;
+/** Where you get ready, this many seconds before the roll may start: just inside the box. Descents have room above 2,500 ft. */
+export const runIn = (p, seconds) => (p < 0 ? -seconds * entry(p) : 0);
 /** One STEP along the line: [went, speed]. Climbs start at 160 knots and slow all the way, never leaving the box.
  *  Descents start at 100 knots and speed up, until the roll is over or the box floor is behind. */
 export function travel(p, went, speed, over) {

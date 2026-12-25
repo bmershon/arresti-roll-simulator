@@ -9,7 +9,7 @@ import { decathlonFrame, decathlonWings, GOLD } from './decathlon.js';
 import { pittsWings, RED } from './pitts.js';
 import { Scenery } from './scenery.js';
 import { Neck } from './head.js';
-import { JUDGES, onGround, toJudges } from './heading.js';
+import { JUDGES, onGround } from './heading.js';
 
 THREE.ColorManagement.enabled = false; // colours are picked by eye, as shown
 const MILE = 1609.344, WRAP = 16 * MILE, DEG = Math.PI / 180;
@@ -281,15 +281,6 @@ function buildTents() {
   return group;
 }
 
-/** What points at the judges before a roll: an arrow toward -z, and past it their five tents, in line as on the ground. */
-function buildPointer() {
-  const group = new THREE.Group(), arrow = new THREE.Group(), tents = new THREE.Group(), lit = color => new THREE.MeshPhongMaterial({ color, emissive: new THREE.Color(color).multiplyScalar(.45), specular: '#665544', shininess: 40 });
-  const hot = lit('#ff5f33'), wall = lit('#1b6dff'), roof = lit('#6aa6ff'), box = new THREE.BoxGeometry(1, .65, 1), top = new THREE.ConeGeometry(.8, .6, 4).rotateY(Math.PI / 4);
-  for (const [shape, z] of [[new THREE.CylinderGeometry(.42, .42, 1.8, 20), -.9], [new THREE.ConeGeometry(1.1, 1.7, 28), -2.65]]) { const m = new THREE.Mesh(shape, hot); m.rotation.x = -Math.PI / 2; m.position.z = z; arrow.add(m); }
-  for (let i = -2; i <= 2; i++) for (const [shape, color, y] of [[box, wall, 0], [top, roof, .62]]) { const m = new THREE.Mesh(shape, color); m.position.set(0, y, i * 1.4); tents.add(m); }
-  group.add(arrow, tents); group.visible = false; return { group, arrow, tents };
-}
-
 export class World {
   constructor(canvas) {
     this.canvas = canvas;
@@ -308,7 +299,6 @@ export class World {
     this.daylight = new THREE.DirectionalLight('#fff6e4', 2.1); this.outside.add(this.daylight, new THREE.AmbientLight('#ffffff', 1.5)); this.outside.fog = new THREE.FogExp2(HAZE, 8.6e-5); // for the scenery: close to the ground's own haze
     this.sun = new THREE.DirectionalLight('#fff6e4', 1.7); this.inside.add(this.sun, new THREE.AmbientLight('#ffffff', 1.1), new THREE.HemisphereLight('#dbe9ff', '#8a9468', 1.1));
     this.show = new THREE.Scene(); this.tele = new THREE.PerspectiveCamera(1, 1, 50, 100000); this.models = {};
-    this.pointer = buildPointer(); this.show.add(this.pointer.group); this.dial = new THREE.PerspectiveCamera(28, 1, 1, 100);
     this.showSun = new THREE.DirectionalLight('#fff6e4', 2.1); this.show.add(this.showSun, new THREE.AmbientLight('#ffffff', 1.5));
     this.cockpits = {};
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vN; void main(){ vN=position.xy; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: GLARE_F }));
@@ -340,9 +330,8 @@ export class World {
 
   /** pitch and roll in degrees; look: 'left' | 'forward' | 'right'; along and alt in metres.
    *  heading: see heading.js. insets: small extra views, [{ x, y, w, h, look, opacity }] in page pixels.
- *  gazing: where a pilot would look, [right, up] from aim() in head.js, or null for straight ahead.
- *  where: { x, y, w, h, waiting }, the small map: your airplane with an arrow to the judges. */
-  draw({ heading = 0, pitch, roll, along, across, alt, aileron, look, dt, insets = [], judge = null, where = null, gazing = null, tune }) {
+ *  gazing: where a pilot would look, [right, up] from aim() in head.js, or null for straight ahead. */
+  draw({ heading = 0, pitch, roll, along, across, alt, aileron, look, dt, insets = [], judge = null, gazing = null, tune }) {
     const p = pitch * DEG, r = roll * DEG, f = new THREE.Vector3(0, Math.sin(p), -Math.cos(p)), up0 = new THREE.Vector3(0, Math.cos(p), Math.sin(p)), right0 = new THREE.Vector3(1, 0, 0);
     const right = right0.clone().multiplyScalar(Math.cos(r)).addScaledVector(up0, -Math.sin(r)), up = up0.multiplyScalar(Math.cos(r)).addScaledVector(right0, Math.sin(r));
     this.body.setFromRotationMatrix(this.m.makeBasis(right, up, f.clone().negate())).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), heading * DEG));
@@ -374,7 +363,6 @@ export class World {
       if (pane) { this.gl.setRenderTarget(null); this.pane.uMap.value = pane.texture; this.pane.uOpacity.value = opacity; this.gl.render(this.glass, this.flat); }
     }
     if (judge) { const { x: left, y: top, w: iw, h: ih } = judge; this.gl.setViewport(left, h - top - ih, iw, ih); this.gl.setScissor(left, h - top - ih, iw, ih); this.fromJudge(x, z, alt, aileron, iw / ih); }
-    if (where) this.point(where, toJudges(heading, pitch, roll, [x, alt, z]), h);
     this.gl.setScissorTest(false);
   }
 
@@ -399,23 +387,6 @@ export class World {
     for (const { hinge, axis, side } of ailerons) hinge.quaternion.setFromAxisAngle(axis, -side * aileron * 25 * DEG);
     const tents = this.tents.visible; this.land.visible = this.tents.visible = this.scenery.group.visible = false; this.gl.clear(); this.gl.render(this.outside, c); this.land.visible = this.scenery.group.visible = true; this.tents.visible = tents; // only sky behind it, from down here
     c.near = far - 20; c.far = far + 20; c.updateProjectionMatrix(); this.gl.clearDepth(); this.gl.render(this.show, c);
-  }
-
-  /** Your airplane from behind and above, as you sit in it, with an arrow to the judges. to: from toJudges(). */
-  point({ x, y, w, h: ih, waiting }, [right, up, ahead], h) {
-    const c = this.dial, { group: plane, ailerons } = this.model, { group, arrow, tents } = this.pointer, dir = new THREE.Vector3(right, up, -ahead), sun = this.showSun.position.clone();
-    c.aspect = w / ih; c.fov = 31 * Math.max(1, 1.35 * ih / w);
-    // Always from behind, so left is left, but higher, lower or from under the tail: whichever shows the arrow most from the side.
-    const from = a => [Math.sin(a * DEG), Math.cos(a * DEG)], cost = a => { const [s, k] = from(a); return Math.abs(-up * s + ahead * k) + (a < 0 ? .5 : 0); }, best = [14, 70, -25].reduce((a, b) => (cost(b) < cost(a) - .05 ? b : a));
-    if (waiting || this.tilt === undefined) this.tilt = this.tilt === undefined ? best : this.tilt + (best - this.tilt) * .2; // and it holds still while you roll
-    const [rise, back] = from(this.tilt); c.position.set(0, 27.6 * rise, 27.6 * back); c.lookAt(0, 0, 0); c.updateProjectionMatrix();
-    plane.position.set(0, 0, 0); plane.quaternion.identity(); for (const { hinge } of ailerons) hinge.quaternion.identity();
-    const near = 1 / Math.hypot(right / 4.4, up / 1.6, ahead / 3.6); // clear of the wing, nose or tail
-    arrow.position.copy(dir).multiplyScalar(near + (waiting ? .25 * Math.sin(performance.now() / 160) : 0)); arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir);
-    tents.position.copy(dir).multiplyScalar(near + 4.4); tents.quaternion.copy(this.body).invert(); // as they stand on the ground, whichever way up you are
-    group.visible = true; this.showSun.position.set(-.4, 1, .6);
-    this.gl.setScissorTest(true); this.gl.setViewport(x, h - y - ih, w, ih); this.gl.setScissor(x, h - y - ih, w, ih); this.gl.setClearColor('#26333b', 1); this.gl.clear(); this.gl.setClearColor('#000000', 1); this.gl.render(this.show, c);
-    group.visible = false; this.showSun.position.copy(sun); this.gl.setScissorTest(false);
   }
 
   /** Draws what you see with your head turned this many degrees to the left. */

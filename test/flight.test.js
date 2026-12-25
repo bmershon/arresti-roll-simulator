@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Flight, pack, unpack } from '../src/flight.js';
+import { BOX, climb, entry, Flight, pack, runIn, tooFar, TOP, travel, unpack } from '../src/flight.js';
 import { FLYABLE } from '../src/figures.js';
 import { parse, stopsFor } from '../src/rolls.js';
 import { judge } from '../src/judge.js';
@@ -40,4 +40,14 @@ test('a broken link is not flown, and your own settings stay', () => {
   for (const bad of ['', '1', 'x.y', '1.level.u.1..0.0.0.0.zzzzzzz', '1.level.u.9x9..0.0.0.0.9', '1.sideways.u.1..0.0.0.0.9', '1.level.u.1..0.0.0.0.9.!*r', '1.level.u.<b>..0.0.0.0.9', '2.level.u.1..0.0.0.0.9']) assert.equal(unpack(bad, DEFAULTS), null, bad);
   const got = fromReplay('#plane=edge&rate=400&fly=x', clean({ eye: 2, clouds: 1 })); assert.equal(got.s.eye, 2); assert.equal(got.s.clouds, 1); assert.equal(got.s.rate, 400);
   assert.equal(fromReplay('#plane=edge', DEFAULTS), null);
+});
+
+test('you get ready inside the box, and a climb never leaves it', () => {
+  for (const p of [0, 45, 90]) {
+    let went = runIn(p, 1.5), speed = entry(p); assert.equal(went, 0);
+    for (let i = 0; i < 720; i++) [went, speed] = travel(p, went, speed);
+    assert.ok(went > 80 && went < 150, `${p}: ${went} m in when it is time to go`);
+    if (p) { for (let i = 0; i < 480 * 120; i++) [went, speed] = travel(p, went, speed); assert.ok(went < climb(p)); } else assert.ok(!tooFar(p, went) && tooFar(p, BOX.size));
+  }
+  for (const p of [-45, -90]) { const up = TOP + runIn(p, 1.5) * Math.sin(p * Math.PI / 180); assert.ok(up > TOP && up < BOX.floor + BOX.size); }
 });
