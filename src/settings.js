@@ -6,7 +6,7 @@ const KEY = 'aresti-roll.settings.v1';
 export const DEFAULTS = {
   plane: '330sc', rate: 420, lag: 0.02, goal: 3, steady: 2.5,
   on: pairs(Object.keys(LINES), Object.keys(KINDS)), combos: 'some', rules: 'figures', one: '',
-  start: 'mix', auto: false, snap: false, sound: true, sides: true, judge: true, replay: true,
+  start: 'mix', auto: false, snap: false, sound: true, sides: true, judge: true, replay: true, horizon: true,
   sections: true, axes: true, skyLines: false, hills: 0.25, rough: 0.2, glare: 0.3, sunHeight: 40, sunSide: 90, clouds: 0.45, bumps: 0,
   eye: 17 / 12, nose: 7, fov: 68,
 };

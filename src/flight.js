@@ -4,6 +4,7 @@ import { Roller, Snap, STEP } from './airplane.js';
 import { Hands } from './input.js';
 import { LINES, label, parse, stopsFor } from './rolls.js';
 import { FLYABLE } from './figures.js';
+import { HEADINGS } from './heading.js';
 
 /** The aerobatic box: a 1 km cube, its floor 200 m above the ground. */
 export const BOX = { floor: 200, size: 1000 }, KNOT = 0.514444, TOP = 2500 * 0.3048, LEVEL = 88;
@@ -62,18 +63,19 @@ export function pack(flight) {
   const { call, record: r, seed } = flight; if (flight.mixed || r.n > MOST) return null;
   const rolls = call.rolls.map(x => (x.same ? 's' : '') + (x.of ? `${x.n}x${x.of}` : x.n)).join('_'); let at = 0;
   const moves = r.moves.map(([n, key, stick]) => { const gap = b36(n - at); at = n; return `${gap}*${key === 0 ? '' : key > 0 ? 'r' : 'l'}${stick ? `*${b36(stick * 500)}` : ''}`; });
-  return ['1', call.line, call.inverted ? 'i' : 'u', rolls, call.figure?.id ?? '', b36(seed), b36(r.went * 100), b36(r.speed * 100), b36(r.hand * 1e6), b36(r.n), ...moves].join('.');
+  return ['1', call.line, (call.inverted ? 'i' : 'u') + (Math.max(0, HEADINGS.indexOf(call.heading)) || ''), rolls, call.figure?.id ?? '', b36(seed), b36(r.went * 100), b36(r.speed * 100), b36(r.hand * 1e6), b36(r.n), ...moves].join('.');
 }
 
 /** Flies a packed try again: { call, flight, samples }, or null if the text is not one. */
 export function unpack(text, settings) {
   try {
-    const [version, line, way, rollText, id, ...rest] = text.split('.'), nums = rest.slice(0, 5).map(x => (/^-?[0-9a-z]+$/.test(x) ? parseInt(x, 36) : NaN)), [seed, went, speed, hand, n] = nums;
+    const [version, line, wayText, rollText, id, ...rest] = text.split('.'), nums = rest.slice(0, 5).map(x => (/^-?[0-9a-z]+$/.test(x) ? parseInt(x, 36) : NaN)), [seed, went, speed, hand, n] = nums;
+    const [, way, turned = '0'] = wayText.match(/^([iu])([0-3])?$/), heading = HEADINGS[turned];
     if (version !== '1' || !LINES[line] || !nums.every(Number.isFinite) || !(n > 0 && n <= MOST) || Math.abs(hand) > 1e6 || !(speed >= 0 && speed < 5e4) || Math.abs(went) > 1e8) return null;
     const rolls = rollText.split('_').map(t => { const m = t.match(/^(s?)(\d+)(?:x(\d))?$/), r = parse(label({ n: +m[2], of: +(m[3] || 0) }))[0]; return m[1] ? { ...r, same: true } : r; });
     if (!rolls.length || rolls.length > 4) return null;
     const same = c => c.line === line && c.inverted === (way === 'i') && c.figure.id === id && c.rolls.length === rolls.length && c.rolls.every((r, i) => r.n === rolls[i].n && r.of === rolls[i].of && !!r.same === !!rolls[i].same);
-    const call = FLYABLE.find(same) ?? { line, inverted: way === 'i', rolls };
+    const call = { ...(FLYABLE.find(same) ?? { line, inverted: way === 'i', rolls }), heading };
     let at = 0; const moves = rest.slice(5).map(x => { const [gap, key, stick = '0'] = x.split('*'); at += parseInt(gap, 36); const v = parseInt(stick, 36) / 500; if (!Number.isFinite(at + v) || Math.abs(v) > 1) throw 0; return [at, key === 'r' ? 1 : key === 'l' ? -1 : 0, v]; });
     const flight = new Flight(settings, call, { seed, hand: hand / 1e6, went: went / 100, speed: speed / 100 }), samples = [], still = { a: 0, p: 0, ail: 0, keys: [], snap: null, speed: speed / 100 };
     for (let i = PAUSE; i > 0; i--) samples.push({ ...still, t: -i * STEP, went: went / 100 - i * STEP * speed / 100 }); // a moment to look before the first move

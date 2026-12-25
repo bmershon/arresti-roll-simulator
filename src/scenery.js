@@ -65,11 +65,11 @@ export class Scenery {
     this.still = globalThis.matchMedia?.('(prefers-reduced-motion:reduce)');
   }
   set(hills, rough) { for (const t of this.things) t.y = height(t.x, t.z, hills, rough, this.wrap); }
-  /** across and down: the ground's place under you, as uAt in world.js. t: seconds. */
-  move(across, down, t) {
+  /** right and behind: the ground's place under you, as uAt in world.js. t: seconds. */
+  move(right, behind, t) {
     if (this.still?.matches) t = 0;
     [this.car.z, this.car.o.rotation.y] = drive(t);
-    const { wrap } = this; for (const { o, x, y, z } of this.things) o.position.set(x - across, y, ((z - down + wrap / 2) % wrap + wrap) % wrap - wrap / 2);
+    const { wrap } = this, near = v => ((v + wrap / 2) % wrap + wrap) % wrap - wrap / 2; for (const { o, x, y, z } of this.things) o.position.set(near(x - right), y, near(z - behind));
     for (const [rotor, off] of this.rotors) rotor.rotation.x = t * 1.1 + off;
   }
 }

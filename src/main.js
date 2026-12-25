@@ -7,7 +7,9 @@ import { LINES, KINDS, randomCall, parse, callText, stopsFor, catalogNumber, kFa
 import { symbol } from './symbol.js';
 import { story, span, caption, tape } from './replay.js';
 import { FLYABLE, ghost } from './figures.js';
+import { aim, TUNE, turning } from './head.js';
 import { judge, near5 } from './judge.js';
+import { anyHeading, judgesAre, NAMES, onGround, toJudges } from './heading.js';
 import { load, save, fromLink, toLink, toReplay, fromReplay } from './settings.js';
 
 const $ = id => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -46,7 +48,7 @@ function next() {
   const c = one ? lines.length ? { line: lines[Math.floor(Math.random() * lines.length)], rolls: one } : null : s.rules === 'figures' ? figureCall(last) : randomCall(s, last);
   if (!c) { clearTimeout(leaving); leaving = 0; $('cut').className = ''; $('result').classList.remove('leaving'); text('hint', 'No roll fits those settings. Turn on more in the rolls table.'); return; }
   if (!c.figure) c.inverted = !upDown(c.line) && (s.start === 'inverted' || (s.start === 'mix' && Math.random() < 0.5));
-  call = c; begin();
+  c.heading = anyHeading(); call = c; begin();
   const card = $('call'); card.classList.remove('fresh'); void card.offsetWidth; card.classList.add('fresh');
 }
 /** Into cloud, then do(): the reset happens where you cannot see it. The latest request wins. */
@@ -62,7 +64,7 @@ function showMe() { if (flying && call) { begin(); demo = new Demo(stops, s.rate
 function begin() {
   if (shared) { shared = false; bake(); }
   stops = stopsFor(call.rolls); base = call.inverted ? 180 : 0; flight = null; plane = { angle: 0, p: 0, ail: 0 }; demo = null; samples = []; result = null; shownStops = 0; doneAt = null; setup = SETUP; ready = new Hands(); speed = entry(pitchOf(call.line)); went = -SETUP * speed; sunk = 0; stopFilm(); $('tape').innerHTML = '';
-  look = 'forward'; world.face(look); simT = performance.now() / 1000;
+  look = 'forward'; way = 0; world.reset(); simT = performance.now() / 1000;
   $('symbol').innerHTML = symbol(call.line, call.rolls, call.inverted);
   text('line', `${LINES[call.line].name}${upDown(call.line) ? '' : call.inverted ? ', start inverted' : ', start upright'}`); text('rolls', callText(call.rolls));
   text('cat', call.rolls.map(r => `${catalogNumber(r, call.line)}${r.flick ? '' : `  K ${kFactor(r, call.line)}`}`).join('   +   '));
@@ -78,7 +80,7 @@ function setLook(v) { if (!call) return; look = v; syncLook(); }
 /** Small views beside the main one, for the corner of your eye. Looking ahead you get both wingtips;
  *  looking at a wingtip you get the nose, on the side it would be. */
 const BOTH = { left: 'left', right: 'right' }, SIDES = { forward: BOTH, judge: BOTH, 'over-left': BOTH, 'over-right': BOTH, left: { right: 'forward' }, right: { left: 'forward' } };
-let insets = [], judgeBox = null;
+let insets = [], judgeBox = null, way = 0;
 /** Looking ahead on these lines the horizon runs out past the side windows, so they fade to let it through. */
 const SEE_THROUGH = ['level', 'down45'], FAINT = 0.2;
 /** H puts the side windows, the judges' view and the figure away, for a clear look ahead, and brings them back. */
@@ -91,7 +93,7 @@ function layoutSides() {
   // Click any window to swap it with the main view. The one you are looking through shows straight ahead instead, to go back.
   const place = (box, to) => { const r = box.getBoundingClientRect(), at = { x: r.left + 2, y: r.top + 2, w: r.width - 4, h: r.height - 4 }; if (r.width <= 60 || r.height <= 60) return; if (to === 'judge') judgeBox = at; else insets.push({ ...at, look: to, opacity }); };
   const swap = (box, mine, name, show) => { box.hidden = !show; if (!show) return; const to = look === mine ? 'forward' : mine; box.firstElementChild.textContent = look === mine ? 'Ahead' : name; box.onclick = () => { setLook(to); box.blur(); }; place(box, to); };
-  swap($('judge'), 'judge', 'Judges’ view', s.judge && flying && !bare);
+  swap($('judge'), 'judge', `Judges’ view: ${NAMES[call?.heading ?? 0]}`, s.judge && flying && !bare);
   for (const side of ['left', 'right']) {
     const box = $(`side-${side}`), to = s.sides && flying && !bare ? SIDES[look][side] : null; box.hidden = !to; if (!to) continue;
     box.firstElementChild.textContent = { left: 'Left wing', right: 'Right wing', forward: 'Ahead' }[to]; box.onclick = () => { setLook(to); box.blur(); };
@@ -216,7 +218,7 @@ function frame(ms) {
       if (!practice()) tally.push({ stops: result.stops, all: stops.length, good: result.stops.filter(x => x.onGoal && x.held).length, wrong: true }); showTally();
     }
     showStops(); if (result.state === 'done' && !sunk) finish(now);
-    text('hint', demo ? 'Watch: this is the perfect one' : result.state === 'ready' && input.pad && !input.ready ? 'Radio found but not set up. Click the little radio to set it up' : result.state === 'ready' && !input.ready ? (touchOnly.matches ? 'Hold the left or right side of the screen to roll' : 'Hold ← or → to roll') : '');
+    text('hint', demo ? 'Watch: this is the perfect one' : result.state === 'ready' && input.pad && !input.ready ? 'Radio found but not set up. Press Esc, then Set up my radio' : result.state === 'ready' && !input.ready ? (touchOnly.matches ? 'Hold the left or right side of the screen to roll' : 'Hold ← or → to roll') : '');
   } else if (sunk) {
     text('hint', ''); if (now - sunk > 1.3 && !leaving) leave(again, 350);
   } else if (film) {
@@ -231,7 +233,18 @@ function frame(ms) {
   }
   const seen = past || { a: plane.angle, p: plane.p, ail: plane.ail, went };
   sound.air(Math.min(1, Math.abs(seen.p) / s.rate)); $('stick').firstElementChild.style.left = `${50 + seen.ail * 46}%`;
-  world.draw({ ...place(call.line, seen.went), roll: base + seen.a, aileron: seen.ail, look, dt, insets, judge: judgeBox });
+  // The small map: where the judges are, so you can choose which way to go and know what you will see.
+  const heading = call.heading ?? 0, waiting = setup > 0 || result?.state !== 'rolling', at = place(call.line, seen.went), [x, z] = onGround(heading, at.along);
+  $('where').hidden = bare || doneAt !== null; let where = null;
+  if (!$('where').hidden) {
+    text('where-say', waiting ? judgesAre(toJudges(heading, at.pitch, base + seen.a, [x, at.alt, z])) : 'Judges');
+    const r = $('where').getBoundingClientRect(); where = { x: r.left + 2, y: r.top + 2, w: r.width - 4, h: r.height - 4, waiting };
+  }
+  // Where you look: see head.js. Stops you have made are behind you, in the air or in the replay.
+  const made = past ? Math.max(0, film?.lit ?? 0) : result?.stops.length ?? 0, side = Math.sign(flight?.side || seen.a || seen.p), next = stops[made];
+  way = turning(way, { a: seen.a, p: seen.p, side, last: stops[made - 1], next });
+  const gazing = s.horizon ? aim({ pitch: at.pitch, roll: base + seen.a, p: seen.p, way, rate: s.rate, now: -world.turn, from: base + (made ? stops[made - 1].at * side : 0), stop: next ? base + next.at * side : null }, tune) : null;
+  world.draw({ ...at, heading, where, gazing, tune, roll: base + seen.a, aileron: seen.ail, look, dt, insets, judge: judgeBox });
 }
 
 const WAIT = 3, SETUP = 1.5; // WAIT: seconds the result stays up. SETUP: seconds to read a new roll before it starts
@@ -311,9 +324,18 @@ function buildSettings() {
     h('Start of the line'), choices('Start', [['upright', 'Start upright'], ['inverted', 'Inverted'], ['mix', 'Either']], 'start', false, () => next()), p('For level and 45 lines. Dashed red on the card means inverted.'),
     h('Goal'), slide('Stop within', 'goal', [2.5, 10, 0.5], v => `${v}°`), slide('Then stay within', 'steady', [2.5, 10, 0.5], v => `${v}°`), check('Snap to the point when you let go near it', 'snap', showSnap), check('Replay each try, over and over, until you go on', 'replay'), check('Refly by itself after 3 seconds', 'auto'),
     h('Ground and sky'), check('Section lines', 'sections'), check('Aerobatic box markers and axes', 'axes'), check('Lines in the sky: horizon, 45° and both axes', 'skyLines'),
-    slide('Hills', 'hills', [0, 1, 0.05], pct), slide('Uneven ground', 'rough', [0, 1, 0.05], pct), slide('Sun glare', 'glare', [0, 1, 0.05], pct), slide('Sun height', 'sunHeight', [3, 60, 1], v => `${v}°`), slide('Sun direction', 'sunSide', [-180, 180, 5], v => (v ? `${Math.abs(v)}° ${v > 0 ? 'right' : 'left'}` : 'dead ahead')), slide('Clouds', 'clouds', [0, 1, 0.05], pct), slide('Bumpy air', 'bumps', [0, 1, 0.05], pct),
-    h('Your seat'), slide('Eye height above the roll axis', 'eye', [1, 4, 1 / 12], v => `${Math.floor(Math.round(v * 12) / 12)} ft ${Math.round(v * 12) % 12} in`), slide('Cowling height: degrees below straight ahead', 'nose', [3, 14, 0.5], v => `${v}°`), slide('Width of view', 'fov', [40, 110, 1], v => `${v}°`, showWide), check('Side windows, for the corner of your eye', 'sides', layoutSides), check("The judges' view of your airplane", 'judge', layoutSides), check('Sound', 'sound', () => sound.set(s.sound)),
+    slide('Hills', 'hills', [0, 1, 0.05], pct), slide('Uneven ground', 'rough', [0, 1, 0.05], pct), slide('Sun glare', 'glare', [0, 1, 0.05], pct), slide('Sun height', 'sunHeight', [3, 60, 1], v => `${v}°`), slide('Sun direction, when you fly left to right', 'sunSide', [-180, 180, 5], v => (v ? `${Math.abs(v)}° ${v > 0 ? 'right' : 'left'}` : 'dead ahead')), slide('Clouds', 'clouds', [0, 1, 0.05], pct), slide('Bumpy air', 'bumps', [0, 1, 0.05], pct),
+    h('Your seat'), slide('Eye height above the roll axis', 'eye', [1, 4, 1 / 12], v => `${Math.floor(Math.round(v * 12) / 12)} ft ${Math.round(v * 12) % 12} in`), slide('Cowling height: degrees below straight ahead', 'nose', [3, 14, 0.5], v => `${v}°`), slide('Width of view', 'fov', [40, 110, 1], v => `${v}°`, showWide), check('Turn my head as a pilot would', 'horizon'), check('Side windows, for the corner of your eye', 'sides', layoutSides), check("The judges' view of your airplane", 'judge', layoutSides), check('Sound', 'sound', () => sound.set(s.sound)),
     h('Share and radio'), link, said, setup);
+}
+// Open the page with ?tune to try other numbers for the head. For us: nobody else sees these, or needs to. They stay in this browser.
+const tuning = new URLSearchParams(location.search).has('tune'), tune = { ...TUNE };
+if (tuning) {
+  try { const kept = JSON.parse(localStorage.getItem('aresti-roll.tune-2')) ?? {}; for (const k in TUNE) if (Number.isFinite(kept[k])) tune[k] = kept[k]; } catch { /* the usual ones */ }
+  const box = el('div'), say = el('code'), show = () => { say.textContent = JSON.stringify(tune).replace(/[{}"]/g, ''); try { localStorage.setItem('aresti-roll.tune-2', JSON.stringify(tune)); } catch { /* private window */ } }; box.id = 'tune';
+  const draw = () => { box.replaceChildren(...[['headSpeed', 'Neck speed, °/s', 100, 700, 10], ['headLead', '45 up: look ahead of the roll, s', 0, .5, .05], ['headGround', '45 up: past the horizon to the ground, °', -10, 25, 1], ['headWing', '45 up, upright: out along the wing, °', 40, 90, 1], ['headShare', '45 up: from the nose to there, 0.5 is halfway', .2, 1, .05]].map(([key, title, min, max, step]) => {
+    const l = el('label', 'slide'), o = el('output', '', `${tune[key]}`), i = el('input'); i.type = 'range'; Object.assign(i, { min, max, step }); i.value = tune[key]; i.oninput = () => { tune[key] = +i.value; o.textContent = i.value; show(); }; i.onchange = () => i.blur(); l.append(el('span', '', title), o, i); return l;
+  }), say); const b = el('button', '', 'Back to the usual'); b.onclick = () => { Object.assign(tune, TUNE); show(); draw(); }; box.append(b); }; show(); draw(); document.body.append(box);
 }
 function toggle(open = $('settings').hidden) { if (open) buildSettings(); $('settings').hidden = !open; $('open').setAttribute('aria-expanded', open); (open ? $('close') : $('open')).focus({ preventScroll: true }); if (!open) document.activeElement.blur(); }
 
@@ -357,4 +379,4 @@ view.onpointerup = view.onpointercancel = e => { if (e.pointerType === 'touch') 
 $('planes').append(planePicker()); document.body.classList.add('starting');
 if (sent) { show(sent.fly); addEventListener('pointerdown', () => sound.start(), { once: true }); addEventListener('keydown', () => sound.start(), { once: true }); } // a browser is silent until you touch the page
 requestAnimationFrame(frame);
-Object.assign(window, { rollSim: { world, get state() { return { call, result, tally, look, updates: input.updates }; }, set(text, line, inverted = false) { call = { line, rolls: parse(text), inverted }; begin(); } } });
+Object.assign(window, { rollSim: { world, get state() { return { call, result, tally, look, updates: input.updates }; }, set(text, line, inverted = false, heading = 0) { call = { line, rolls: parse(text), inverted, heading }; begin(); } } });

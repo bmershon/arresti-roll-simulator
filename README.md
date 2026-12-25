@@ -40,7 +40,11 @@ You fly in a 1 km aerobatic box with its floor 200 m (656 ft) above the ground, 
 
 The *Judges' view* window shows your airplane as the judges see it, seated with their eyes 3 ft up and 200 m back from the middle of the box's edge. Five blue tents on the ground mark where they sit. The angle is true, but a long lens keeps the airplane large enough to see.
 
-The ground has a different landmark on each side, so you can count quarter turns going down: a runway on the left, hangars and a wood ahead, a pond on the right and a yellow field behind. Farther out are farms with silos on the left, ahead and behind, and a wind farm on the right only. Hangars, cars, silos and turbines are drawn larger than life so you can see them from up there, and they are just for looks.
+Each new figure is flown one of four ways, picked at random: left to right or right to left as the judges see it, toward them, or away from them. The small map beside the judges' view shows your airplane as you sit in it, with an arrow to the judges' five tents, so you can choose which way to roll and know what you will see. Refly, *Show me* and shared replays keep the same way.
+
+The ground has a different landmark on each side, so you can count quarter turns going down. Flying left to right, that is a runway on the left, hangars and a wood ahead, a pond and the judges on the right and a yellow field behind. Farther out are farms with silos on the left, ahead and behind, and a wind farm on the right only. Hangars, cars, silos and turbines are drawn larger than life so you can see them from up there, and they are just for looks.
+
+Your head turns as a pilot's would: straight ahead on level and down lines, at the left wing going straight up. On a 45 up you look halfway between the nose, which everything turns round, and the nearest horizon, so both are in view, and follow the horizon round: out along the low wing, up when inverted, and along a wing when upright, since the cowling hides it ahead. In a full roll without stops you look out to the side you roll to. Your eyes jump there first and your neck follows. Looking left or right yourself takes over, and Settings can turn it off. To try other speeds and angles, open the page with `?tune`; the ones everybody gets are `TUNE` in `src/head.js`.
 
 Small windows at the sides stand in for peripheral vision, with a look down over each shoulder below them: both wingtips while you look ahead, or the nose while you look at a wingtip. Looking ahead on level and 45 down lines they turn mostly transparent, so the horizon shows through out to the edges of the screen. Click any of them, or the judges' view, to make it the main view for the current roll; its window then shows straight ahead, to click back; every roll starts looking straight ahead. Turn them off in Settings.
 
@@ -90,6 +94,8 @@ Random rolls follow what an Unlimited Unknown allows on each line, including the
 | `src/flight.js` | One try, step by step, and as text for a link |
 | `src/figures.js` | The lines from the team's figure guide |
 | `src/airplane.js` | Roll response and the demonstration |
+| `src/head.js` | Where a pilot looks, and how a neck and eyes get there |
+| `src/heading.js` | Which way you fly through the box, and where that puts the judges |
 | `src/scenery.js` | Hangars, cars, silos and the wind farm |
 | `src/world.js` | Sky, ground, glare, cockpit |
 | `src/radio.js`, `setup/` | Radio setup |
