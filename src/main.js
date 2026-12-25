@@ -84,7 +84,7 @@ const BOTH = { left: 'left', right: 'right' }, SIDES = { forward: BOTH, judge: B
 let insets = [], judgeBox = null, way = 0;
 /** Looking ahead on these lines the horizon runs out past the side windows, so they fade to let it through. */
 const SEE_THROUGH = ['level', 'down45'], FAINT = 0.2;
-/** H puts the side windows, the judges' view and the figure away, for a clear look ahead, and brings them back. */
+/** O puts the side windows, the judges' view and the figure away, for a clear look ahead, and brings them back. */
 let bare = false;
 const hideViews = () => { bare = !bare; if (bare && !(look in VIEWS)) look = 'forward'; document.body.classList.toggle('bare', bare); $('views').setAttribute('aria-pressed', bare); syncLook(); };
 const VIEWS = { left: 1, forward: 1, right: 1 }; // the ones with their own keys, so you can always get back
@@ -136,7 +136,7 @@ function filmed(now) {
   while (film.i < samples.length - 1 && samples[film.i + 1].t <= t) film.i++;
   while (film.lit < film.parts.length && film.parts[film.lit].t1 <= t) { film.lit++; showStops(film.lit); }
   film.move(t); const x = samples[film.i];
-  if (t >= film.to) { went = x.went; speed = x.speed; plane.angle = x.a; plane.p = x.p; flight.gust = 0; showStops(); doneAt = now;
+  if (t >= film.to) { flight.back(x); ({ went, speed } = flight); showStops(); doneAt = now;
     if (s.auto) stopFilm(); else { Object.assign(film, { start: now + 1.5, i: 0, lit: -1, seen: true }); document.body.classList.remove('replaying'); } // round and round until Enter or Space
   }
   return { ...x, text: film ? caption(film.parts, t, result.wrong, film.to) : '' };
@@ -325,7 +325,7 @@ function buildSettings() {
     h('Goal'), slide('Stop within', 'goal', [2.5, 10, 0.5], v => `${v}°`), slide('Then stay within', 'steady', [2.5, 10, 0.5], v => `${v}°`), check('Snap to the point when you let go near it', 'snap', showSnap), check('Replay each try, over and over, until you go on', 'replay'), check('Refly by itself after 3 seconds', 'auto'),
     h('Ground and sky'), check('Section lines', 'sections'), check('Aerobatic box markers and axes', 'axes'), check('Lines in the sky: horizon, 45° and both axes', 'skyLines'),
     slide('Hills', 'hills', [0, 1, 0.05], pct), slide('Uneven ground', 'rough', [0, 1, 0.05], pct), slide('Sun glare', 'glare', [0, 1, 0.05], pct), slide('Sun height', 'sunHeight', [3, 60, 1], v => `${v}°`), slide('Sun direction, when you fly left to right', 'sunSide', [-180, 180, 5], v => (v ? `${Math.abs(v)}° ${v > 0 ? 'right' : 'left'}` : 'dead ahead')), slide('Clouds', 'clouds', [0, 1, 0.05], pct), slide('Bumpy air', 'bumps', [0, 1, 0.05], pct),
-    h('Your seat'), slide('Eye height above the roll axis', 'eye', [1, 4, 1 / 12], v => `${Math.floor(Math.round(v * 12) / 12)} ft ${Math.round(v * 12) % 12} in`), slide('Cowling height: degrees below straight ahead', 'nose', [3, 14, 0.5], v => `${v}°`), slide('Width of view', 'fov', [40, 110, 1], v => `${v}°`, showWide), check('Turn my head as a pilot would', 'horizon'), check('Side windows, for the corner of your eye', 'sides', layoutSides), check("The judges' view of your airplane", 'judge', layoutSides), check('Sound', 'sound', () => sound.set(s.sound)),
+    h('Your seat'), slide('Eye height above the roll axis', 'eye', [1, 4, 1 / 12], v => `${Math.floor(Math.round(v * 12) / 12)} ft ${Math.round(v * 12) % 12} in`), slide('Cowling height: degrees below straight ahead', 'nose', [3, 14, 0.5], v => `${v}°`), slide('Width of view', 'fov', [40, 110, 1], v => `${v}°`, showWide), check('Turn my head as a pilot would', 'horizon', showHead), check('Side windows, for the corner of your eye', 'sides', layoutSides), check("The judges' view of your airplane", 'judge', layoutSides), check('Sound', 'sound', () => sound.set(s.sound)),
     h('Share and radio'), link, said, setup);
   if (tuning) { const b = el('button', 'button', 'Tune the head movement'); b.onclick = () => { toggle(false); $('tune').hidden = false; }; f.prepend(b); }
 }
@@ -361,6 +361,8 @@ const showSnap = () => { $('snap').setAttribute('aria-pressed', s.snap); text('s
 const showWide = () => { text('wide-say', `View ${s.fov}°`); $('narrower').disabled = s.fov <= 40; $('wider').disabled = s.fov >= 110; };
 const widen = by => { change('fov', Math.min(110, Math.max(40, s.fov + by))); showWide(); if (!$('settings').hidden) buildSettings(); }; showWide();
 for (const [id, by] of [['narrower', -5], ['wider', 5]]) $(id).onclick = e => { widen(by); e.currentTarget.blur(); };
+const showHead = () => { $('head').setAttribute('aria-pressed', s.horizon); text('head-say', s.horizon ? 'Head on' : 'Head off'); }, toggleHead = () => { change('horizon', !s.horizon); showHead(); if (!$('settings').hidden) buildSettings(); }; showHead();
+$('head').onclick = e => { toggleHead(); e.currentTarget.blur(); };
 $('snap').onclick = e => { toggleSnap(); e.currentTarget.blur(); };
 $('menu').onclick = menu; $('views').onclick = e => { hideViews(); e.currentTarget.blur(); };
 $('reset').onclick = e => { tally = []; showTally(); e.currentTarget.blur(); };
@@ -372,7 +374,7 @@ addEventListener('keydown', e => {
   if (!flying && e.target.tagName === 'INPUT' && (e.code === 'Enter' || (e.code === 'Space' && e.target.checked))) { e.preventDefault(); fly(); return; } // an airplane was just picked
   if (/INPUT|SELECT|BUTTON|SUMMARY|^A$/.test(e.target.tagName)) return;
   if (!flying) { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); fly(); } return; }
-  const act = { Space: () => leave(next), Enter: () => leave(again), KeyN: () => leave(next), KeyR: () => leave(again), KeyV: watch, KeyH: hideViews, KeyP: toggleSnap, Minus: () => widen(-5), NumpadSubtract: () => widen(-5), Equal: () => widen(5), NumpadAdd: () => widen(5), KeyD: () => leave(showMe), KeyS: () => toggle(), KeyM: () => { change('sound', !s.sound); sound.set(s.sound); }, Digit1: () => setLook('left'), Digit2: () => setLook('forward'), Digit3: () => setLook('right') }[e.code];
+  const act = { Space: () => leave(next), Enter: () => leave(again), KeyN: () => leave(next), KeyR: () => leave(again), KeyV: watch, KeyO: hideViews, Digit0: hideViews, KeyH: toggleHead, KeyP: toggleSnap, Minus: () => widen(-5), NumpadSubtract: () => widen(-5), Equal: () => widen(5), NumpadAdd: () => widen(5), KeyD: () => leave(showMe), KeyS: () => toggle(), KeyM: () => { change('sound', !s.sound); sound.set(s.sound); }, Digit1: () => setLook('left'), Digit2: () => setLook('forward'), Digit3: () => setLook('right') }[e.code];
   if (act) { e.preventDefault(); act(); }
 });
 const view = $('view');

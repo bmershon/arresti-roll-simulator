@@ -49,7 +49,7 @@
   <button id="next">New figure <kbd>Space</kbd></button>
   <fieldset id="look"><legend>Look</legend>
     <label><input type="radio" name="look" value="left">Left <kbd>1</kbd></label><label><input type="radio" name="look" value="forward">Ahead <kbd>2</kbd></label><label><input type="radio" name="look" value="right">Right <kbd>3</kbd></label></fieldset>
-  <button id="views" aria-pressed="false" title="Hide or show the other views">Views <kbd>H</kbd></button>
+  <button id="views" aria-pressed="false" title="Hide or show the other views">Views <kbd>O</kbd></button>
 </nav>
 <a id="mini" href="setup/" aria-label="Radio setup">
   <svg viewBox="0 0 170 92" aria-hidden="true">
@@ -59,6 +59,7 @@
   </svg><span id="m-say"></span></a>
 <div id="stick" aria-hidden="true"><i></i></div>
 <div id="wide" role="group" aria-label="Width of view"><button id="narrower" aria-label="Narrower view" title="Narrower view: -">−</button><output id="wide-say"></output><button id="wider" aria-label="Wider view" title="Wider view: +">+</button></div>
+<button id="head" aria-pressed="true" title="Turn my head as a pilot would, or keep looking straight ahead"><span id="head-say">Head on</span> <kbd>H</kbd></button>
 <button id="snap" aria-pressed="false" title="Stop on the point when you let go near it"><span id="snap-say">Snap off</span> <kbd>P</kbd></button>
 <div id="keys" aria-hidden="true"><span>Roll</span><kbd class="arrow" data-key="ArrowLeft">←</kbd><kbd class="arrow" data-key="ArrowRight">→</kbd></div>
 <p id="hint" role="status"></p>

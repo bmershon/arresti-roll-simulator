@@ -51,3 +51,13 @@ test('you get ready inside the box, and a climb never leaves it', () => {
   }
   for (const p of [-45, -90]) { const up = TOP + runIn(p, 1.5) * Math.sin(p * Math.PI / 180); assert.ok(up > TOP && up < BOX.floor + BOX.size); }
 });
+
+test('after a replay the airplane carries on from where the replay ended', () => {
+  for (const line of ['down45', 'down', 'up45', 'level']) {
+    const flight = new Flight({ rate: 420, lag: 0.02 }, { line, inverted: false, rolls: parse('1/4') });
+    let x; for (let i = 0; i < 480; i++) x = flight.step(0, 0);
+    for (let i = 0; i < 960; i++) flight.step(0, 0, true); // it flies on behind the replay
+    flight.back(x); const y = flight.step(0, 0, true);
+    assert.ok(y.went > x.went && y.went - x.went < 0.3, `${line}: ${y.went - x.went} m in one step`);
+  }
+});

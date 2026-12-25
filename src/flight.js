@@ -40,6 +40,8 @@ export class Flight {
   mark() { this.record = { went: this.went, speed: this.speed, hand: this.hands.hand, n: 0, moves: [] }; this.key = this.stick = 0; }
   /** Settings changed while you fly. A link cannot carry that. */
   set({ snap, bumps }) { if (snap !== this.snap || bumps !== this.bumps) { this.snap = snap; this.bumps = bumps; if (!this.over) this.mixed = true; } }
+  /** Carries on from an earlier moment, x from step(): where a replay ends, so the airplane does not jump ahead. */
+  back(x) { this.went = x.went; this.speed = x.speed; this.plane.angle = x.a; this.plane.p = x.p; this.gust = 0; }
   random() { this.dice = this.dice + 0x6D2B79F5 | 0; let t = Math.imul(this.dice ^ this.dice >>> 15, 1 | this.dice); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 2 ** 32; }
 
   /** One STEP. key: -1, 0 or 1. stick: the radio's, -1..1. demo: the aileron to use instead. Returns what to keep of this moment. */

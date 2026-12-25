@@ -24,7 +24,8 @@ Then open http://localhost:8090/ in Chrome. There is nothing to install or build
 | Start the replay over | V |
 | Show me (a perfect one) | D |
 | Look left, ahead, right | 1, 2, 3 |
-| Hide or show the other views | H |
+| Head movement, on or off | H |
+| Hide or show the other views | O |
 | Snap to the point, on or off | P |
 | Narrower or wider view | -, + |
 | Settings, sound | S, M |
@@ -44,7 +45,7 @@ Each new figure is flown one of four ways, picked at random: left to right or ri
 
 The ground has a different landmark on each side, so you can count quarter turns going down. Flying left to right, that is a runway on the left, hangars and a wood ahead, a pond and the judges on the right and a yellow field behind. Farther out are farms with silos on the left, ahead and behind, and a wind farm on the right only. Hangars, cars, silos and turbines are drawn larger than life so you can see them from up there, and they are just for looks.
 
-Your head turns as a pilot's would: straight ahead on level and down lines, and going straight up at the left wingtip, or halfway there before and after the roll, since ahead is only sky. On a 45 up you look halfway between the nose, which everything turns round, and the nearest horizon, so both are in view: toward the low wing, and toward a wing when upright, since the cowling hides it ahead. To stop inverted you look up all the way to the horizon. Your head goes first: at each point you see where you stopped, then look to where you will stop next and wait there, however long, so you can stop the airplane to match. It keeps still as you stop. Inverted, you keep the horizon until you roll. Looking left or right yourself takes over, and Settings can turn it off. To try other speeds and angles, open the page with `?tune` and press *Tune the head movement* in Settings; the ones everybody gets are `TUNE` in `src/head.js`.
+Your head turns as a pilot's would: straight ahead on level and down lines, and going straight up at the left wingtip, or halfway there before and after the roll, since ahead is only sky. On a 45 up you look halfway between the nose, which everything turns round, and the nearest horizon, so both are in view: toward the low wing, and toward a wing when upright, since the cowling hides it ahead. To stop inverted you look up all the way to the horizon. Your head goes first: at each point you see where you stopped, then look to where you will stop next and wait there, however long, so you can stop the airplane to match. It keeps still as you stop. Inverted, you keep the horizon until you roll. Looking left or right yourself takes over. H turns it off, to look straight ahead all the time, and on again. To try other speeds and angles, open the page with `?tune` and press *Tune the head movement* in Settings; the ones everybody gets are `TUNE` in `src/head.js`.
 
 Small windows at the sides stand in for peripheral vision, with a look down over each shoulder below them: both wingtips while you look ahead, or the nose while you look at a wingtip. Looking ahead on level and 45 down lines they turn mostly transparent, so the horizon shows through out to the edges of the screen. Click any of them, or the judges' view, to make it the main view for the current roll; its window then shows straight ahead, to click back; every roll starts looking straight ahead. Turn them off in Settings.
 
