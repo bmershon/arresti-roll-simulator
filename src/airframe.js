@@ -28,13 +28,14 @@ export function rays({ half, le, chord, sweep }, color, back = .22, edges = [0, 
 const bands = color => canvas(1024, 8, g => { g.fillStyle = color; g.fillRect(0, 0, 1024, 8); g.fillStyle = WHITE; for (const s of [-1, 1]) for (const [a, b] of [[.4, .54], [.68, .82]]) g.fillRect(512 + 512 * (s > 0 ? a : -b), 0, 512 * (b - a), 8); });
 
 const thick = u => .55 * (.2969 * Math.sqrt(u) - .126 * u - .3516 * u * u + .2843 * u ** 3 - .1036 * u ** 4);
+/** Where a wing is at x: its front edge, chord and height. w.rake: the tip sweeps back by this much of the chord, its back edge straight. Otherwise both corners are round. */
 export function station(w, x) {
-  const f = x / w.half, d = Math.min(1, (w.half - x) / w.round), e = Math.sqrt(1 - (1 - d) ** 2), front = w.le + w.sweep * f + (1 - e) * .45 * w.chord;
-  return { front, c: w.chord * (.15 + .85 * e), y: w.y + w.rise * f };
+  const f = x / w.half, d = Math.min(1, (w.half - x) / w.round), e = Math.sqrt(1 - (1 - d) ** 2), front = w.le + w.sweep * f + (1 - e) * (w.rake ?? .45) * w.chord;
+  return { front, c: w.chord * (w.rake ? 1 - w.rake * (1 - e) : .15 + .85 * e), y: w.y + w.rise * f };
 }
-/** A wing in two halves with ailerons. w.under: its own paint underneath, a canvas laid out like rays(), in place of the bands. */
+/** A wing in two halves with ailerons. w.over and w.under: its own paint above and below, canvases laid out like rays(), in place of the rays and bands. */
 export function wing(w, color, group, ailerons) {
-  const paint = [material(rays(w, color)), material(w.under ?? bands(color), new THREE.Color(1.5, 1.5, 1.5))], depth = w.chord + w.sweep, span = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+  const paint = [material(w.over ?? rays(w, color)), material(w.under ?? bands(color), new THREE.Color(1.5, 1.5, 1.5))], depth = w.chord + w.sweep, span = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
   const part = (side, xs, u0, u1) => {
     const out = new THREE.Group(), n = 10;
     for (const up of [1, -1]) {
@@ -78,13 +79,13 @@ export function body(group, rings, draw) {
   group.add(new THREE.Mesh(g, material(canvas(1024, 2048, c => { c.scale(2, 2); draw(c, z => 1024 * (1 - (z - z0) / long)); }))));
   const [z, r, , y] = rings[0], face = new THREE.Mesh(new THREE.CircleGeometry(r, 24), material(null, DARK)); face.rotation.y = Math.PI; face.position.set(0, y, z - .002); group.add(face);
 }
-/** The level tail. points: [x, z] round the right half, front to back. */
-export function tailplane(group, points, y, color) {
+/** The level tail. points: [x, z] round the right half, front to back. map(half) and under(half): its own paint above and below, in place of the rays. */
+export function tailplane(group, points, y, color, map = null, under = map) {
   const half = Math.max(...points.map(p => p[0])), zs = points.map(p => p[1]), le = Math.min(...zs), chord = Math.max(...zs) - le;
   const top = new THREE.ShapeGeometry(new THREE.Shape([...points, ...points.slice(1, -1).reverse().map(([x, z]) => [-x, z])].map(p => new THREE.Vector2(...p)))), p = top.attributes.position, t = top.attributes.uv;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getY(i); t.setXY(i, .5 + x / half / 2, 1 - (z - le) / chord); p.setXYZ(i, x, y, z); }
   top.computeVertexNormals();
-  group.add(new THREE.Mesh(top, material(rays({ half, le, chord, sweep: 0 }, color, .1, [0, 15, 32, 50, 68, 80, 90]))), new THREE.Mesh(top.clone().translate(0, -.03, 0), material(null, color)));
+  group.add(new THREE.Mesh(top, material(map ? map(half) : rays({ half, le, chord, sweep: 0 }, color, .1, [0, 15, 32, 50, 68, 80, 90]))), new THREE.Mesh(top.clone().translate(0, -.03, 0), under ? material(under(half)) : material(null, color)));
 }
 export function wheel(group, x, y, z, color, pants = 1) {
   const w = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .1, 16).rotateZ(Math.PI / 2), material(null, DARK)); w.position.set(x, y, z); group.add(w);

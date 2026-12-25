@@ -9,31 +9,36 @@ const DEEP = '#8e1016', BLACK = '#14171c', BLUE = '#1b3f9c';
 const UPPER = { half: 2.64, root: 0, le: -1.5, chord: .915, sweep: .31, y: .66, rise: 0, round: .5, flap: [.95, 2.12] };
 const LOWER = { half: 2.64, root: .3, le: -.86, chord: .915, sweep: 0, y: -.42, rise: .1, round: .5, flap: [.95, 2.12] };
 
-/** One white stripe edged in black: along one line of [x, y, x, y, ...] curves, back along the other. */
-function stripe(g, out, back, edge) {
+/** One stripe with an edge, white in black unless told otherwise: along one line of [x, y, x, y, ...] curves, back along the other. */
+export function stripe(g, out, back, edge, fill = WHITE, line = BLACK) {
   const [[x, y], ...on] = out, [[u, v], ...home] = back; g.beginPath(); g.moveTo(x, y);
   for (const c of on) c.length > 2 ? g.bezierCurveTo(...c) : g.lineTo(...c); g.lineTo(u, v);
   for (const c of home) c.length > 2 ? g.bezierCurveTo(...c) : g.lineTo(...c); g.closePath();
-  g.lineJoin = 'round'; g.lineWidth = 2 * edge; g.strokeStyle = BLACK; g.stroke(); g.fillStyle = WHITE; g.fill();
+  g.lineJoin = 'round'; g.lineWidth = 2 * edge; g.strokeStyle = line; g.stroke(); g.fillStyle = fill; g.fill();
 }
 /** Under the lower wing: wide stripes from front to back, blue in the middle, then white and blue by turns. The top wing is plain red underneath. */
 const under = ({ half }) => canvas(2048, 8, g => {
   const mid = .38, wide = (half - mid) / 6, at = x => 1024 * x / half; g.fillStyle = BLUE; g.fillRect(0, 0, 2048, 8); g.fillStyle = WHITE;
   for (const side of [-1, 1]) for (const k of [0, 2, 4]) { const a = at(mid + k * wide), w = at(wide); g.fillRect(1024 + (side > 0 ? a : -a - w), 0, w, 8); }
 });
-/** Both wings with their struts and wires, for the cockpit and the outside view alike. */
-export function pittsWings(group, ailerons, wire = .005, root = .4) {
-  wing({ ...UPPER, under: canvas(8, 8, g => { g.fillStyle = RED; g.fillRect(0, 0, 8, 8); }) }, RED, group, ailerons); wing({ ...LOWER, root, under: under(LOWER) }, RED, group, ailerons);
+/** The struts and wires between two wings, for the cockpit and the outside view alike. strut(lower, upper): the corners of the one near the tip. */
+const broad = (l, u) => [[l.front + .2, l.y], [l.front + .68, l.y], [(l.front + u.front) / 2 + .55, .12], [u.front + .68, u.y], [u.front + .2, u.y], [(l.front + u.front) / 2 + .33, .12]];
+export function rigging(group, upper, lower, color, wire, strut = broad) {
   // The struts over the nose make triangles, not posts: they meet on the centerline under the top wing and
   // spread to both sides of the body. Four from a dark fairing in front, two more behind it.
   const FRONT = -1.2, REAR = -.74, cup = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), material(null, DARK)); cup.position.set(0, .635, FRONT); cup.scale.set(.05, .05, .13); group.add(cup);
   for (const side of [-1, 1]) {
-    const x = 1.95, u = station(UPPER, x), l = station(LOWER, x);
-    plate(group, [[l.front + .2, l.y], [l.front + .68, l.y], [(l.front + u.front) / 2 + .55, .12], [u.front + .68, u.y], [u.front + .2, u.y], [(l.front + u.front) / 2 + .33, .12]], side * x, RED);
-    for (const [z0, z1] of [[-1.52, FRONT], [-.98, FRONT], [-.68, REAR]]) rod(group, [side * .4, 0, z0], [0, .63, z1], .014, RED); // down to the body, where the feet are hidden
+    const x = 1.95, u = station(upper, x), l = station(lower, x);
+    plate(group, strut(l, u), side * x, color);
+    for (const [z0, z1] of [[-1.52, FRONT], [-.98, FRONT], [-.68, REAR]]) rod(group, [side * .4, 0, z0], [0, .63, z1], .014, color); // down to the body, where the feet are hidden
     for (const dz of [0, .06]) rod(group, [side * .34, -.4, -.5 + dz], [side * x, u.y - .03, u.front + .4 + dz], wire, STEEL);
     rod(group, [0, .62, FRONT], [side * x, l.y + .03, l.front + .4], wire, STEEL);
   }
+}
+/** Both wings with their struts and wires. */
+export function pittsWings(group, ailerons, wire = .005, root = .4) {
+  wing({ ...UPPER, under: canvas(8, 8, g => { g.fillStyle = RED; g.fillRect(0, 0, 8, 8); }) }, RED, group, ailerons); wing({ ...LOWER, root, under: under(LOWER) }, RED, group, ailerons);
+  rigging(group, UPPER, LOWER, RED, wire);
 }
 
 /** Fabric over tubes: one smooth red panel from a to b, each { x, y, z0, z1 }: where it is, and its front and back edges. */

@@ -4,7 +4,7 @@ import { AIRPLANES } from '../src/airplane.js';
 import { MONOPLANES, monoplane } from '../src/monoplanes.js';
 
 test('every airplane you can pick has its own shape', () => {
-  const elsewhere = ['pitts', 'decathlon', 'own'];
+  const elsewhere = ['pitts', 'wolf', 'decathlon', 'own'];
   assert.deepEqual(AIRPLANES.map(a => a.id).filter(id => !elsewhere.includes(id)).sort(), Object.keys(MONOPLANES).sort());
   assert.equal(monoplane('own'), MONOPLANES['330sc']);
 });

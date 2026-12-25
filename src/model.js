@@ -5,6 +5,7 @@ import { body, DARK, plate, rod, stinger, STEEL, wheel, WHITE } from './airframe
 import { decathlonModel } from './decathlon.js';
 import { monoplane } from './monoplanes.js';
 import { pittsModel } from './pitts.js';
+import { wolfModel } from './wolf.js';
 
 function mesh(points, color) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(points.flat(), 3)); g.computeVertexNormals();
@@ -37,7 +38,7 @@ export function flash(on, [a, b, c, d], n = 8) {
 }
 
 export function buildModel(plane) {
-  if (plane === 'pitts') return pittsModel(); if (plane === 'decathlon') return decathlonModel();
+  if (plane === 'pitts') return pittsModel(); if (plane === 'wolf') return wolfModel(); if (plane === 'decathlon') return decathlonModel();
   const { rings: hull, spinner, wing: w, canopy, tail, tailY, fin, rudder, round, wheels, legs, spring, cheeks, paint: c } = monoplane(plane), group = new THREE.Group(), ailerons = [], hub = hull[0][3];
   const rings = round ? hull : [[hull[0][0] - .07, .2, .19, hub], ...hull], front = rings[0][0]; // a flat engine's cowling closes in round the spinner
   const draw = (g, row) => {

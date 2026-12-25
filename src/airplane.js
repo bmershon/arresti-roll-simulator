@@ -3,6 +3,7 @@
 export const AIRPLANES = [
   { id: 'decathlon', name: 'Super Decathlon', rate: 90 },
   { id: 'pitts', name: 'Pitts S-1S', rate: 180 },
+  { id: 'wolf', name: 'Wolf Pitts 360', rate: 300 },
   { id: 'sukhoi', name: 'Sukhoi Su-26', rate: 360 },
   { id: 'panzl', name: 'Panzl S-330', rate: 400 },
   { id: 'edge', name: 'Edge 540', rate: 400 },

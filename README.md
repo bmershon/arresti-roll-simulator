@@ -74,7 +74,7 @@ Random rolls follow what an Unlimited Unknown allows on each line, including the
 
 ## What is real and what is not
 
-- Full stick gives exactly the roll rate you choose, at any speed. The Sukhoi (360°/s), 330SC (420°/s), 330SX (450°/s) and both Edge 540s (400°/s, published as 420) numbers are from a pilot; 420°/s for the 330LX and 450°/s for the XA42 are published figures. The Panzl S-330 (400°/s) is from [an owner](https://www.craiggifford.com/Panzl_page.htm). The Pitts S-1S (180°/s) is an estimate.
+- Full stick gives exactly the roll rate you choose, at any speed. The Wolf Pitts 360 (300°/s), Sukhoi (360°/s), 330SC (420°/s), 330SX (450°/s) and both Edge 540s (400°/s, published as 420) numbers are from a pilot; 420°/s for the 330LX and 450°/s for the XA42 are published figures. The Panzl S-330 (400°/s) is from [an owner](https://www.craiggifford.com/Panzl_page.htm). The Pitts S-1S (180°/s) is an estimate.
 - How fast the roll builds and stops (20 ms) is an assumption. Adjust it until it feels like your airplane.
 - Each airplane has its own shape and paint, inside and out, but they all roll by the same simple rule. Spans are published figures. The 330SC and Su-26 are measured from three-views and the Edge 540's wing is from a top view, the 330SX and 330LX follow the factory's side views; the Panzl and XA42 are shaped by eye, with the Panzl's small panel and white tube frame drawn from a cockpit photo, as is the Edge 540's panel. You sit lower in the Edge, just above its flat cowling, and it is painted after Sammy Mason's N540SA. *Team Coats* is the Coats family's Edge 540, N22ZE: the same airframe and cockpit on shorter legs, with a race cowling, by eye from [their video](https://www.youtube.com/watch?v=pTEpBe-FL9k). The Su-26 is painted like [the one in the Smithsonian](https://airandspace.si.edu/collection-objects/sukhoi-su-26m/nasm_A20040001000), without its belly tank. Its round cowling is centered exactly on the roll axis, so its instrument panel is laid out after the museum's photo, and its seat is higher than in the others to see over it: about 2 ft 5 in above the axis at the starting settings.
 - The airplane stays on its line by itself. There is no elevator or rudder work.
@@ -89,8 +89,8 @@ Random rolls follow what an Unlimited Unknown allows on each line, including the
 | `src/symbol.js` | Aresti symbols |
 | `src/model.js` | The airplane from outside, for the judges' view |
 | `src/monoplanes.js` | Shape and paint of the Extras, Panzl, Edge 540, Su-26 and XA42 |
-| `src/pitts.js`, `src/decathlon.js` | The red Pitts S-1S and the Super Decathlon, inside and out |
-| `src/airframe.js` | Wings, bodies and struts those two share |
+| `src/pitts.js`, `src/wolf.js`, `src/decathlon.js` | The red Pitts S-1S, the Wolf Pitts 360 and the Super Decathlon, inside and out |
+| `src/airframe.js` | Wings, bodies and struts those three share |
 | `src/replay.js` | Your last try, played back and explained |
 | `src/flight.js` | One try, step by step, and as text for a link |
 | `src/figures.js` | The lines from the team's figure guide |

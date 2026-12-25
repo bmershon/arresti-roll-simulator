@@ -7,6 +7,7 @@ import { buildModel, checks, flash, sideColor } from './model.js';
 import { monoplane, MONOPLANES } from './monoplanes.js';
 import { decathlonFrame, decathlonWings, GOLD } from './decathlon.js';
 import { pittsWings, RED } from './pitts.js';
+import { CRIMSON, wolfWings } from './wolf.js';
 import { Scenery } from './scenery.js';
 import { Neck } from './head.js';
 import { JUDGES, onGround } from './heading.js';
@@ -128,20 +129,20 @@ function shaded(mesh, shade) {
   mesh.geometry.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3)); mesh.material.vertexColors = true; return mesh;
 }
 
-/** The view out of one of the monoplanes, the red Pitts or the Super Decathlon. Metres; the origin is the wing's upper surface below your eye. */
+/** The view out of one of the monoplanes, the two Pitts or the Super Decathlon. Metres; the origin is the wing's upper surface below your eye. */
 function buildCockpit(kind) {
-  const pitts = kind === 'pitts', cabin = kind === 'decathlon';
+  const wolf = kind === 'wolf', pitts = kind === 'pitts' || wolf, cabin = kind === 'decathlon';
   const mono = monoplane(kind), W = mono.wing, H = W.half, K = H / 3.75, [S0, S1] = mono.paint.tip ? [H - .22, H] : [2.75 * K, 3.3 * K]; // the stripe or dark tip; K: places are for a 7.5 m span
   const bones = kind === 'panzl', edgy = kind === 'edge' || kind === 'coats'; // a bare tube frame round a small panel; the Edge 540's wide one
   const radial = !!mono.round && !pitts && !cabin; // a round cowling, centered on the roll axis
-  const group = new THREE.Group(), main = pitts ? RED : cabin ? GOLD : mono.paint.main, { stripe, chord, tip, root, lines } = mono.paint, skinColor = mono.paint.wing ?? main, ailerons = [];
+  const group = new THREE.Group(), main = wolf ? CRIMSON : pitts ? RED : cabin ? GOLD : mono.paint.main, { stripe, chord, tip, root, lines } = mono.paint, skinColor = mono.paint.wing ?? main, ailerons = [];
   const thick = (u, t) => 5 * t * (.2969 * Math.sqrt(u) - .126 * u - .3516 * u * u + .2843 * u ** 3 - .1036 * u ** 4);
   // Nearly no sweep, and flat across the top.
   const wing = s => { const f = s / H, le = W.le - mono.eye + W.sweep * f, c = W.root + (W.tip - W.root) * f, t = .15 - .026 * f; return { le, c, t, y: W.y + .035 + .085 * f }; }; // 3 in lower than drawn, with the eye, below the roll axis
   const outline = (s, a, b) => { const w = wing(s), up = [], n = 9; for (let i = 0; i <= n; i++) { const u = a + (b - a) * (i / n) ** (a ? 1 : 1.7); up.push([w.le + u * w.c, thick(u, w.t) * w.c]); } return [...up, ...up.slice().reverse().map(([z, y]) => [z, -y])]; };
   const front = new THREE.Group(); group.add(front);
   const strip = (a, b, color, to = front) => { const p = []; for (let i = 0; i < a.length - 1; i++) p.push(...a[i], ...b[i], ...a[i + 1], ...a[i + 1], ...b[i], ...b[i + 1]); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); to.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }))); };
-  if (pitts) pittsWings(group, ailerons); else if (cabin) { decathlonWings(group, ailerons); decathlonFrame(group); } else for (const side of [-1, 1]) {
+  if (pitts) (wolf ? wolfWings : pittsWings)(group, ailerons); else if (cabin) { decathlonWings(group, ailerons); decathlonFrame(group); } else for (const side of [-1, 1]) {
     const put = s => ([z, y]) => [side * s, wing(s).y + y, z];
     const part = (list, a, b, color) => shaded(skin(list.map(s => outline(s, a, b)), list.map(put), color), (x, y, z) => { const w = wing(Math.abs(x)), u = (z - w.le) / w.c; return (1 - .3 * (1 - THREE.MathUtils.smoothstep(Math.abs(x), .5, 1.25))) * (1 - .14 * THREE.MathUtils.smoothstep(u, .3, 1)); }); // darker by the body and toward the back
     // Painted with a stripe across the wing, or in bands along it.
@@ -317,7 +318,7 @@ export class World {
     u.uSections.value = +s.sections; this.axes = s.axes; u.uLines.value = +s.skyLines;
     u.uSun.value.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); this.sun.position.copy(u.uSun.value); this.showSun.position.copy(u.uSun.value); this.daylight.position.copy(u.uSun.value); this.scenery.set(u.uHills.value, u.uRough.value);
     if (this.model) this.show.remove(this.model.group); this.model = this.models[s.plane] ||= buildModel(s.plane); this.show.add(this.model.group);
-    const kind = s.plane in MONOPLANES || ['pitts', 'decathlon'].includes(s.plane) ? s.plane : '330sc'; if (this.cockpit) this.inside.remove(this.cockpit.group); this.cockpit = this.cockpits[kind] ||= buildCockpit(kind); this.inside.add(this.cockpit.group);
+    const kind = s.plane in MONOPLANES || ['pitts', 'wolf', 'decathlon'].includes(s.plane) ? s.plane : '330sc'; if (this.cockpit) this.inside.remove(this.cockpit.group); this.cockpit = this.cockpits[kind] ||= buildCockpit(kind); this.inside.add(this.cockpit.group);
     this.eye = s.eye * .3048; this.fov = s.fov;
     // The airplane stays put whatever your height. From 1 ft 7 in up, the far edge of the cowling sits s.nose degrees below straight ahead.
     // A radial's cowling stays centered on the roll axis instead, and your eye sits .725 m above it: an inch over the drawing, which felt low. The seat settings move it from there.
