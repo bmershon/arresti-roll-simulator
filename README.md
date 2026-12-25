@@ -100,6 +100,7 @@ Random rolls follow what an Unlimited Unknown allows on each line, including the
 | `src/scenery.js` | Hangars, cars, silos and the wind farm |
 | `src/world.js` | Sky, ground, glare, cockpit |
 | `src/radio.js`, `setup/` | Radio setup |
+| `src/version.js`, `CHANGELOG.md` | The version, and what changed in each |
 | `test/` | `npm test` |
 
 ## License and credits

@@ -2,6 +2,7 @@ import { World } from './world.js';
 import { Input, Hands } from './input.js';
 import { Sound } from './sound.js';
 import { Demo, AIRPLANES, STEP } from './airplane.js';
+import { VERSION } from './version.js';
 import { Flight, pack, unpack, BOX, TOP, LEVEL, climb, entry, runIn, tooFar, tooLow, travel } from './flight.js';
 import { LINES, KINDS, randomCall, parse, callText, stopsFor, catalogNumber, kFactor, legal, calls, kindsOn, linesOn } from './rolls.js';
 import { symbol } from './symbol.js';
@@ -354,6 +355,7 @@ function fly() { takeSeat(); sound.start(); document.activeElement.blur(); next(
 $('go').onclick = fly; $('open').onclick = () => toggle(); $('close').onclick = () => toggle(false);
 for (const [id, f] of [['next', next], ['again', again], ['after-new', next], ['after-same', again], ['show', showMe]]) $(id).onclick = e => { leave(f); e.currentTarget.blur(); };
 $('share').onclick = e => { share(); e.currentTarget.blur(); };
+text('version', `v${VERSION}`);
 $('small-ok').onclick = () => { $('small').hidden = true; };
 $('rewatch').onclick = e => { watch(); e.currentTarget.blur(); };
 const showSnap = () => { $('snap').setAttribute('aria-pressed', s.snap); text('snap-say', s.snap ? 'Snap on' : 'Snap off'); }, toggleSnap = () => { change('snap', !s.snap); showSnap(); if (!$('settings').hidden) buildSettings(); }; showSnap();

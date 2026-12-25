@@ -1,6 +1,6 @@
 {
   "name": "arresti-roll-simulator",
-  "version": "0.1.0",
+  "version": "3.4.0",
   "private": true,
   "type": "module",
   "description": "Point-of-view aerobatic roll timing trainer, flown with an RC radio in the browser",
