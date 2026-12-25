@@ -32,9 +32,9 @@ export function station(w, x) {
   const f = x / w.half, d = Math.min(1, (w.half - x) / w.round), e = Math.sqrt(1 - (1 - d) ** 2), front = w.le + w.sweep * f + (1 - e) * .45 * w.chord;
   return { front, c: w.chord * (.15 + .85 * e), y: w.y + w.rise * f };
 }
-/** A wing in two halves with ailerons. */
+/** A wing in two halves with ailerons. w.under: its own paint underneath, a canvas laid out like rays(), in place of the bands. */
 export function wing(w, color, group, ailerons) {
-  const paint = [material(rays(w, color)), material(bands(color), new THREE.Color(1.5, 1.5, 1.5))], depth = w.chord + w.sweep, span = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+  const paint = [material(rays(w, color)), material(w.under ?? bands(color), new THREE.Color(1.5, 1.5, 1.5))], depth = w.chord + w.sweep, span = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
   const part = (side, xs, u0, u1) => {
     const out = new THREE.Group(), n = 10;
     for (const up of [1, -1]) {
