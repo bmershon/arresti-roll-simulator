@@ -5,6 +5,7 @@ The number is in `src/version.js` and `package.json`, and each version has a git
 
 | Version | Date | What changed |
 |---|---|---|
+| 3.5.1 | 2026-12-25 | Start with 3% turbulence, and set it in steps of 1% |
 | 3.5.0 | 2026-12-25 | The Wolf Pitts 360, at 300°/s |
 | 3.4.0 | 2026-12-25 | Version numbers, small on the start screen |
 | 3.3.1 | 2026-12-25 | New paint for the Pitts, a shorter body, and wings of the same span |

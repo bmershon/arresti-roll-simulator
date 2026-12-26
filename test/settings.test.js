@@ -49,3 +49,10 @@ test('a save at the old starting airplane moves to the Pitts, but any other choi
   assert.deepEqual(at('330sc', 420, 16), ['pitts', 180]); assert.deepEqual(at('edge', 400, 16), ['edge', 400]);
   save(clean({ plane: '330sc', rate: 420 })); assert.equal(load().plane, '330sc');
 });
+
+test('a save in the old smooth air gets the starting turbulence, but smooth air chosen since is kept', t => {
+  let kept = ''; globalThis.localStorage = { getItem: () => kept, setItem: (k, v) => { kept = v; } }; t.after(() => delete globalThis.localStorage);
+  const at = (bumps, seat) => { kept = JSON.stringify({ ...DEFAULTS, bumps, seat }); return load().bumps; };
+  assert.equal(DEFAULTS.bumps, 0.03); assert.equal(at(0, 17), 0.03); assert.equal(at(0.5, 17), 0.5);
+  save(clean({ bumps: 0 })); assert.equal(load().bumps, 0); assert.equal(fromLink(new URL(toLink(clean({ bumps: 0 }), 'https://example.com/')).hash, DEFAULTS).bumps, 0);
+});

@@ -44,7 +44,7 @@ export class Flight {
   back(x) { this.went = x.went; this.speed = x.speed; this.plane.angle = x.a; this.plane.p = x.p; this.gust = 0; }
   random() { this.dice = this.dice + 0x6D2B79F5 | 0; let t = Math.imul(this.dice ^ this.dice >>> 15, 1 | this.dice); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 2 ** 32; }
 
-  /** One STEP. key: -1, 0 or 1. stick: the radio's, -1..1. demo: the aileron to use instead. Returns what to keep of this moment. */
+  /** One STEP. key: -1, 0 or 1. stick: the radio's, -1..1. demo: the aileron to use instead, in smooth air. Returns what to keep of this moment. */
   step(key, stick, over = false, demo = null) {
     const { plane, record: r } = this;
     // Nothing has happened yet: forget the waiting.
@@ -54,7 +54,7 @@ export class Flight {
     if (!over) r.n++;
     [this.went, this.speed] = travel(this.pitch, this.went, this.speed, over || tooLow(this.pitch, this.went));
     const ail = demo ?? this.hands.step(key, stick); let eased = null;
-    if (this.bumps) this.gust += (-this.gust / 0.35) * STEP + this.bumps * 70 * Math.sqrt(STEP) * (this.random() + this.random() + this.random() - 1.5) * 2;
+    if (this.bumps && demo === null) this.gust += (-this.gust / 0.35) * STEP + this.bumps * 70 * Math.sqrt(STEP) * (this.random() + this.random() + this.random() - 1.5) * 2;
     if (this.snap && demo === null) { const side = this.side || Math.sign(plane.angle); eased = this.snapper.step(plane, ail, this.stops.map(x => x.at * side), this.hands.key, this.gust); }
     else plane.step(ail, this.gust);
     if (Math.abs(plane.angle) >= this.least) this.side ||= Math.sign(plane.angle);

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOX, climb, entry, Flight, pack, runIn, tooFar, TOP, travel, unpack } from '../src/flight.js';
+import { Demo, STEP } from '../src/airplane.js';
 import { FLYABLE } from '../src/figures.js';
 import { parse, stopsFor } from '../src/rolls.js';
 import { judge } from '../src/judge.js';
@@ -16,7 +17,7 @@ const marks = (samples, call, s) => { const r = judge(samples, stopsFor(call.rol
 
 test('a try comes back from its link exactly, by key or radio, in bumps or snapping', () => {
   const radio = i => Math.round(Math.min(1, Math.floor(i / 15) * 15 / 24) * 500) / 500;
-  for (const extra of [{}, { snap: true }, { bumps: .5 }, { snap: true, bumps: 1 }]) for (const [line, inverted] of [['level', false], ['up', false], ['down', false], ['down45', true]]) {
+  for (const extra of [{}, { bumps: 0 }, { snap: true }, { bumps: .5 }, { snap: true, bumps: 1 }]) for (const [line, inverted] of [['level', false], ['up', false], ['down', false], ['down45', true]]) {
     const s = clean({ ...DEFAULTS, plane: 'edge', rate: 400, ...extra }), call = { line, inverted, rolls: parse('2x4, 1/2') };
     for (const moves of [[[700, 0], [100, 1], [240, 0], [98, 1], [200, 0], [205, -1], [500, 0]], [[333, 0], [110, 0, radio], [240, 0], [110, 0, radio], [200, 0], [215, 0, i => -radio(i)], [500, 0]]]) {
       const { f, samples } = fly(s, call, moves), link = toReplay(s, pack(f), 'https://example.com/'), back = fromReplay(new URL(link).hash, DEFAULTS), got = unpack(back.fly, back.s);
@@ -26,7 +27,7 @@ test('a try comes back from its link exactly, by key or radio, in bumps or snapp
   }
 });
 test('waiting before the first move is left out, and the figure comes along', () => {
-  const call = FLYABLE.find(c => c.line === 'level'), { f } = fly(DEFAULTS, call, [[20000, 0], [100, 1], [500, 0]]);
+  const call = FLYABLE.find(c => c.line === 'level'), { f } = fly({ ...DEFAULTS, bumps: 0 }, call, [[20000, 0], [100, 1], [500, 0]]);
   assert.equal(f.record.n, 600); assert.equal(unpack(pack(f), DEFAULTS).call.figure.title, call.figure.title);
 });
 test('what you do after the try is not part of it', () => {
@@ -60,4 +61,10 @@ test('after a replay the airplane carries on from where the replay ended', () =>
     flight.back(x); const y = flight.step(0, 0, true);
     assert.ok(y.went > x.went && y.went - x.went < 0.3, `${line}: ${y.went - x.went} m in one step`);
   }
+});
+
+test('the perfect demonstration stays perfect in bumpy air', () => {
+  const call = { line: 'level', rolls: parse('8x8') }, stops = stopsFor(call.rolls), f = new Flight({ rate: 180, lag: 0.02, bumps: 1 }, call), demo = new Demo(stops, 180), samples = [];
+  for (let i = 0; i < 480 * 14; i++) samples.push({ t: i * STEP, ...f.step(0, 0, false, demo.next()) });
+  const r = judge(samples, stops, { rate: 180, goal: 3, steady: 2.5 }); assert.equal(r.state, 'done'); assert.equal(r.lost, 0);
 });
